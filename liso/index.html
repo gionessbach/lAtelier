@@ -27,9 +27,21 @@ input[type=number]{width:70px;font:inherit;font-size:16px;text-align:center;bord
 .wrap{position:relative}
 .page{width:210mm;height:297mm;background:#fff;box-shadow:0 6px 24px rgba(184,40,95,.15);transform-origin:top left;position:absolute;left:0;top:0}
 .page svg{width:100%;height:100%;display:block}
+#draw{position:absolute;left:12mm;top:130mm;width:186mm;height:153mm;touch-action:none;cursor:crosshair}
+#msg{flex-basis:100%;font-size:14px;color:#7a6570;min-height:20px}
+#msg.bad{color:var(--pink-d);font-weight:600}
+.win{position:fixed;inset:0;background:rgba(255,246,250,.94);display:grid;place-items:center;z-index:50;overflow:hidden}
+.win[hidden]{display:none}
+.card{text-align:center;position:relative;z-index:2}
+.card h2{margin:4px 0;font-size:34px;color:var(--pink-d)}
+.card p{margin:0 0 16px;color:#7a6570}
+#spin{width:min(72vw,360px);height:min(72vw,360px);display:block;margin:auto}
+.star{position:absolute;left:50%;top:42%;font-size:var(--s);color:var(--c);opacity:0;animation:fly 1.8s ease-out var(--d) infinite;pointer-events:none}
+@keyframes fly{0%{transform:translate(-50%,-50%) scale(.2) rotate(0);opacity:0}15%{opacity:1}100%{transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) scale(1.1) rotate(var(--r));opacity:0}}
+@media (prefers-reduced-motion:reduce){.star{animation-duration:4s}}
 @page{size:A4;margin:0}
 @media print{
-  header,.controls{display:none!important}
+  header,.controls,#draw,.win{display:none!important}
   html,body{background:#fff}
   .stage{padding:0;display:block}
   .wrap{width:auto!important;height:auto!important}
@@ -52,10 +64,19 @@ input[type=number]{width:70px;font:inherit;font-size:16px;text-align:center;bord
   </div>
   <div class="grp">
     <button id="sol">Lösung zeigen</button>
-    <button id="prt" class="main">Drucken</button>
+    <button id="prt">Drucken</button>
   </div>
+  <div class="grp">
+    <button id="undo">↶ Zurück</button>
+    <button id="clr">Leeren</button>
+    <button id="chk" class="main">✔ Prüfen</button>
+  </div>
+  <div id="msg">Zeichne im Punkteraster: zwei Punkte antippen oder von Punkt zu Punkt ziehen.</div>
   <div id="hint" style="display:none;font-size:13px;color:#8a7680;flex-basis:100%">Hier in der Vorschau ist Drucken gesperrt – öffne lIso dafür direkt im Browser: <a href="https://gionessbach.github.io/lAtelier/liso/" style="color:#B8285F">gionessbach.github.io/lAtelier/liso</a></div>
 </div>
+<div class="win" id="win" hidden><div id="stars"></div><div class="card">
+  <svg id="spin" viewBox="-150 -150 300 300"></svg><h2>Richtig!</h2><p>Der Körper stimmt genau.</p>
+  <button id="wNext" class="main">Nächste Aufgabe</button> <button id="wClose">Schließen</button></div></div>
 <div class="stage"><div class="wrap" id="wrap"><div class="page" id="page"></div></div></div>
 
 <script>
@@ -72,7 +93,7 @@ function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15
 const CUBE=[[[0,0,0],[1,0,0],[1,1,0],[0,1,0]],[[0,0,1],[1,0,1],[1,1,1],[0,1,1]],[[0,0,0],[1,0,0],[1,0,1],[0,0,1]],[[0,1,0],[1,1,0],[1,1,1],[0,1,1]],[[0,0,0],[0,1,0],[0,1,1],[0,0,1]],[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]];
 const RAMP=[[[0,0,0],[1,0,0],[1,1,0],[0,1,0]],[[1,0,0],[1,1,0],[1,1,1],[1,0,1]],[[0,0,0],[1,0,0],[1,0,1]],[[0,1,0],[1,1,0],[1,1,1]],[[0,0,0],[1,0,1],[1,1,1],[0,1,0]]];
 const PRISM=[[[0,0,0],[1,0,0],[0,1,0]],[[0,0,1],[1,0,1],[0,1,1]],[[0,0,0],[1,0,0],[1,0,1],[0,0,1]],[[0,0,0],[0,1,0],[0,1,1],[0,0,1]],[[1,0,0],[0,1,0],[0,1,1],[1,0,1]]];
-const PYR=[[[0,0,0],[1,0,0],[1,1,0],[0,1,0]],[[0,0,0],[1,0,0],[.5,.5,1]],[[1,0,0],[1,1,0],[.5,.5,1]],[[1,1,0],[0,1,0],[.5,.5,1]],[[0,1,0],[0,0,0],[.5,.5,1]]];
+const PYR=[[[0,0,0],[1,0,0],[1,1,0],[0,1,0]],[[0,0,0],[0,1,0],[0,0,1]],[[0,0,0],[1,0,0],[0,0,1]],[[1,0,0],[1,1,0],[0,0,1]],[[1,1,0],[0,1,0],[0,0,1]]];
 const SHAPES={cube:CUBE,ramp:RAMP,prism:PRISM,pyr:PYR};
 const DIRS=[[1,0],[0,1],[-1,0],[0,-1]];
 const rotZ=(p,k)=>{let[x,y,z]=p;for(let i=0;i<k;i++)[x,y]=[1-y,x];return[x,y,z]};
@@ -98,7 +119,7 @@ function generate(lv,seed){
       const h=H.get(k);
       if(r()<P.prism){const rot=Math.floor(r()*4);for(let z=0;z<h;z++)cells.push({x,y,z,t:'prism',rot});used.add('prism');continue}
       for(let z=0;z<h-1;z++)cells.push({x,y,z,t:'cube',rot:0});
-      if(r()<P.pyr){cells.push({x,y,z:h-1,t:'pyr',rot:0});used.add('pyr')}
+      if(r()<P.pyr){cells.push({x,y,z:h-1,t:'pyr',rot:Math.floor(r()*4)});used.add('pyr')}
       else if(r()<P.ramp){
         const lean=[0,1,2,3].filter(d=>{const nh=H.get(K(x+DIRS[d][0],y+DIRS[d][1]));return nh&&nh>=h});
         const rot=(lean.length&&r()<.75)?lean[Math.floor(r()*lean.length)]:Math.floor(r()*4);
@@ -175,6 +196,45 @@ function viewSVG(faces,key,cx,cy,maxW,maxH){
   return draw(faces,proj,V.vis,V.depth,{fill:()=>'#fff',stroke:'#2B2B30',w:.45});
 }
 
+/* ---------- Prüfen: sichtbare Kanten als Gitterstücke ---------- */
+let CUR=null;
+const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a);
+function prims(p,q,out){const da=q[0]-p[0],db=q[1]-p[1],g=gcd(Math.abs(da),Math.abs(db));if(!g)return;const sa=da/g,sb=db/g;
+  for(let i=0;i<g;i++){const a=[p[0]+i*sa,p[1]+i*sb];out.push([a,[a[0]+sa,a[1]+sb]])}}
+const skey=(a,b)=>{const k1=a.join(','),k2=b.join(',');return k1<k2?k1+'|'+k2:k2+'|'+k1};
+function normSet(sg){let ma=1e9,mb=1e9;sg.forEach(([a,b])=>{ma=Math.min(ma,a[0],b[0]);mb=Math.min(mb,a[1],b[1])});
+  return new Set(sg.map(([a,b])=>skey([a[0]-ma,a[1]-mb],[b[0]-ma,b[1]-mb])))}
+function compare(u,sol){
+  const mn=sg=>{let a=1e9,b=1e9;sg.forEach(([p,q])=>{a=Math.min(a,p[0],q[0]);b=Math.min(b,p[1],q[1])});return[a,b]};
+  const U=new Set(u.map(([p,q])=>skey(p,q))),mu=mn(u),m1=mn(sol.req),m2=mn(sol.req.concat(sol.opt));
+  let best=null;
+  [[m1[0],m1[1]],[m2[0],m2[1]],[m1[0],m2[1]],[m2[0],m1[1]]].forEach(([ma,mb])=>{
+    const da=mu[0]-ma,db=mu[1]-mb,sh=([p,q])=>skey([p[0]+da,p[1]+db],[q[0]+da,q[1]+db]);
+    const R=new Set(sol.req.map(sh)),O=new Set(sol.opt.map(sh));
+    const r={miss:[...R].filter(k=>!U.has(k)).length,extra:[...U].filter(k=>!R.has(k)&&!O.has(k)).length};
+    if(!best||r.miss+r.extra<best.miss+best.extra)best=r});
+  return best;
+}
+function inside(p,poly){let sign=0;for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];
+  const d=((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]))/Math.hypot(b[0]-a[0],b[1]-a[1]);
+  if(Math.abs(d)<1e-4)return false;const g=Math.sign(d);if(!sign)sign=g;else if(g!==sign)return false}return true}
+function insideNS(p,poly){let sign=0;for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];
+  const d=(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);if(Math.abs(d)<1e-9)continue;const g=Math.sign(d);if(!sign)sign=g;else if(g!==sign)return false}return true}
+function visibleSegs(faces){
+  const ip=v=>[(v[0]+v[1])*.866,(v[0]-v[1])*.5-v[2]],lat=v=>[Math.round(v[0]-v[2]),Math.round(v[1]+v[2])];
+  const vis=faces.map(f=>({f,w:f.n[0]-f.n[1]+f.n[2],poly:f.vs.map(ip),c:dot(f.n,f.vs[0])})).filter(o=>o.w>1e-6);
+  const top=p=>{const x=(p[0]/.866+2*p[1])/2,y=(p[0]/.866-2*p[1])/2;let best=null,bt=-1e9;
+    vis.forEach(o=>{if(!insideNS(p,o.poly))return;const t=(o.c-(o.f.n[0]*x+o.f.n[1]*y))/o.w;if(t>bt+1e-6){bt=t;best=o.f.plane}});return best};
+  const S=q=>[(q[0]+q[1])*.866,(q[0]-q[1])*.5],seen=new Set(),out=[],opt=[];
+  faces.forEach(f=>f.vs.forEach((v,i)=>{const ps=[];prims(lat(v),lat(f.vs[(i+1)%f.vs.length]),ps);
+    ps.forEach(([a,b])=>{const k=skey(a,b);if(seen.has(k))return;seen.add(k);
+      const p0=S(a),p1=S(b),l=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]),nx=-(p1[1]-p0[1])/l*.02,ny=(p1[0]-p0[0])/l*.02;
+      const diff=t=>{const m=[p0[0]+(p1[0]-p0[0])*t,p0[1]+(p1[1]-p0[1])*t];return top([m[0]+nx,m[1]+ny])!==top([m[0]-nx,m[1]-ny])};
+      const hits=[.17,.31,.69,.83].filter(diff).length;
+      if(hits===4)out.push([a,b]);else if(hits)opt.push([a,b])})}));
+  return {req:out,opt};
+}
+
 /* ---------- A4-Blatt ---------- */
 function sheetSVG(lv,nr,showSol){
   const P=LEVELS[lv],faces=buildFaces(generate(lv,nr));
@@ -208,42 +268,97 @@ function sheetSVG(lv,nr,showSol){
   // Punkteraster
   const A={x:12,y:130,w:186,h:153},L=P.L,ex=[.866*L,.5*L],ey=[.866*L,-.5*L];
   s+=`<rect x="${A.x}" y="${A.y}" width="${A.w}" height="${A.h}" rx="3" fill="none" stroke="#F3CADB" stroke-width=".35"/>`;
-  const G=[A.x+A.w/2,A.y+A.h/2];let dots='';
+  const G=[A.x+A.w/2,A.y+A.h/2];let dots='';const dl=[];
   for(let a=-30;a<=30;a++)for(let b=-30;b<=30;b++){const x=G[0]+a*ex[0]+b*ey[0],y=G[1]+a*ex[1]+b*ey[1];
-    if(x>A.x+3&&x<A.x+A.w-3&&y>A.y+3&&y<A.y+A.h-3)dots+=`M${f2(x)} ${f2(y)}h0`}
+    if(x>A.x+3&&x<A.x+A.w-3&&y>A.y+3&&y<A.y+A.h-3){dots+=`M${f2(x)} ${f2(y)}h0`;dl.push({a,b,x,y})}}
+  const ip=v=>[(v[0]+v[1])*ex[0],(v[0]-v[1])*.5*L-v[2]*L];
+  const bx=bbox(faces,ip),dx=-(bx.x0+bx.x1)/2,dy=-(bx.y0+bx.y1)/2;
+  const a0=Math.round((dx/ex[0]+dy/ex[1])/2),b0=Math.round((dx/ex[0]-dy/ex[1])/2);
+  const O=[G[0]+a0*ex[0]+b0*ey[0],G[1]+a0*ex[1]+b0*ey[1]];
+  let mx=[1e9,1e9,1e9],Mx=[-1e9,-1e9,-1e9];faces.forEach(f=>f.vs.forEach(v=>v.forEach((c,i)=>{mx[i]=Math.min(mx[i],c);Mx[i]=Math.max(Mx[i],c)})));
+  CUR={faces,dots:dl,G,ex,ey,L,A,a0,b0,sol:visibleSegs(faces),c:[(mx[0]+Mx[0])/2,(mx[1]+Mx[1])/2,(mx[2]+Mx[2])/2],H:Mx[2]-mx[2]};
   s+=`<path d="${dots}" stroke="#9a8a92" stroke-width=".9" stroke-linecap="round"/>`;
-  s+=`<text x="${A.x+A.w/2}" y="${A.y+A.h+5}" text-anchor="middle" font-size="2.8" fill="#8a7680">Zeichenfläche · eine Würfelkante = ein Punktabstand</text>`;
+  s+=`<text x="${A.x+A.w/2}" y="${A.y+A.h+5}" text-anchor="middle" font-size="2.8" fill="#8a7680">Zeichenfläche · Punkte antippen oder von Punkt zu Punkt ziehen</text>`;
   if(showSol){
-    const ip=v=>[(v[0]+v[1])*ex[0],(v[0]-v[1])*.5*L-v[2]*L];
-    const b=bbox(faces,ip),dx=-(b.x0+b.x1)/2,dy=-(b.y0+b.y1)/2;
-    const a=Math.round((dx/ex[0]+dy/ex[1])/2),bb=Math.round((dx/ex[0]-dy/ex[1])/2);
-    const O=[G[0]+a*ex[0]+bb*ey[0],G[1]+a*ex[1]+bb*ey[1]];
     const proj=v=>{const q=ip(v);return[q[0]+O[0],q[1]+O[1]]};
     s+=draw(faces,proj,n=>n[0]-n[1]+n[2],c=>c.x-c.y+c.z,{fill:n=>{const l=(n[2]*.75+n[0]*.35-n[1]*.1);return l>.6?'#FFFFFF':l>.3?'#FDEAF2':l>0?'#FAD7E6':'#F5C2D8'},stroke:PINK,w:.6});
     s+=`<text x="${A.x+4}" y="${A.y+7}" font-size="3.4" font-weight="700" fill="${PINK}">Lösung</text>`;
   }
+  s+=`<g id="ug"></g>`;
   s+=`<text x="105" y="292" text-anchor="middle" font-size="2.6" fill="#b9a7b0">lIso · lAtelier</text>`;
   return s+'</svg>';
 }
 
 /* ---------- Oberfläche ---------- */
 if(typeof document!=='undefined'){
-  const st={lv:2,nr:1,sol:false};
-  try{Object.assign(st,JSON.parse(localStorage.getItem('liso')||'{}'));st.sol=false}catch(e){}
+  const st={lv:2,nr:1,sol:false,lines:[],start:null,drag:false,rub:null};
+  try{const o=JSON.parse(localStorage.getItem('liso')||'{}');if(o.lv)st.lv=o.lv;if(o.nr)st.nr=o.nr}catch(e){}
   const $=id=>document.getElementById(id),lvBox=$('lv');
-  Object.entries(LEVELS).forEach(([k,P])=>{const b=document.createElement('button');b.textContent=k+' · '+P.name;b.dataset.lv=k;b.onclick=()=>{st.lv=+k;render()};lvBox.appendChild(b)});
+  Object.entries(LEVELS).forEach(([k,P])=>{const b=document.createElement('button');b.textContent=k+' · '+P.name;b.dataset.lv=k;b.onclick=()=>{st.lv=+k;fresh();render()};lvBox.appendChild(b)});
   function fit(){const W=Math.min(window.innerWidth-36,900),pw=$('page').offsetWidth,sc=W/pw;$('page').style.transform=`scale(${sc})`;$('wrap').style.width=pw*sc+'px';$('wrap').style.height=$('page').offsetHeight*sc+'px'}
   function render(){
-    $('page').innerHTML=sheetSVG(st.lv,st.nr,st.sol);$('nr').value=st.nr;
+    $('page').innerHTML=sheetSVG(st.lv,st.nr,st.sol)+'<div id="draw"></div>';$('nr').value=st.nr;drawLines();
     lvBox.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.lv===st.lv));
     $('sol').textContent=st.sol?'Lösung ausblenden':'Lösung zeigen';$('sol').classList.toggle('on',st.sol);
     try{localStorage.setItem('liso',JSON.stringify({lv:st.lv,nr:st.nr}))}catch(e){}
     fit();
   }
-  $('prev').onclick=()=>{st.nr=Math.max(1,st.nr-1);st.sol=false;render()};
-  $('next').onclick=()=>{st.nr=Math.min(9999,st.nr+1);st.sol=false;render()};
-  $('rnd').onclick=()=>{st.nr=1+Math.floor(Math.random()*9999);st.sol=false;render()};
-  $('nr').onchange=e=>{st.nr=Math.max(1,Math.min(9999,parseInt(e.target.value)||1));st.sol=false;render()};
+  function fresh(){st.sol=false;st.lines=[];st.start=null;st.rub=null;say('Zeichne im Punkteraster: zwei Punkte antippen oder von Punkt zu Punkt ziehen.')}
+  function say(t,bad){$('msg').textContent=t;$('msg').classList.toggle('bad',!!bad)}
+  $('prev').onclick=()=>{st.nr=Math.max(1,st.nr-1);fresh();render()};
+  $('next').onclick=()=>{st.nr=Math.min(9999,st.nr+1);fresh();render()};
+  $('rnd').onclick=()=>{st.nr=1+Math.floor(Math.random()*9999);fresh();render()};
+  $('nr').onchange=e=>{st.nr=Math.max(1,Math.min(9999,parseInt(e.target.value)||1));fresh();render()};
+  /* Zeichnen */
+  const pt=(a,b)=>[CUR.G[0]+a*CUR.ex[0]+b*CUR.ey[0],CUR.G[1]+a*CUR.ex[1]+b*CUR.ey[1]];
+  function mm(e){const r=$('draw').getBoundingClientRect();return[CUR.A.x+(e.clientX-r.left)/r.width*CUR.A.w,CUR.A.y+(e.clientY-r.top)/r.height*CUR.A.h]}
+  function near(p){let best=null,bd=CUR.L*.45;CUR.dots.forEach(d=>{const q=Math.hypot(d.x-p[0],d.y-p[1]);if(q<bd){bd=q;best=d}});return best}
+  function drawLines(){const g=document.getElementById('ug');if(!g)return;let h='';
+    st.lines.forEach(([p,q])=>{const a=pt(...p),b=pt(...q);h+=`<line x1="${f2(a[0])}" y1="${f2(a[1])}" x2="${f2(b[0])}" y2="${f2(b[1])}" stroke="#2B2B30" stroke-width=".7" stroke-linecap="round"/>`});
+    if(st.start){const a=pt(st.start.a,st.start.b);
+      if(st.rub)h+=`<line x1="${f2(a[0])}" y1="${f2(a[1])}" x2="${f2(st.rub[0])}" y2="${f2(st.rub[1])}" stroke="#E0407F" stroke-width=".6" stroke-dasharray="1.5 1.2"/>`;
+      h+=`<circle cx="${f2(a[0])}" cy="${f2(a[1])}" r="1.6" fill="#E0407F"/>`}
+    g.innerHTML=h}
+  function add(d){if(d.a===st.start.a&&d.b===st.start.b)return false;st.lines.push([[st.start.a,st.start.b],[d.a,d.b]]);st.start=null;st.rub=null;say(st.lines.length+' Linie'+(st.lines.length>1?'n':'')+' gezeichnet.');return true}
+  const pg=$('page');
+  pg.addEventListener('pointerdown',e=>{if(e.target.id!=='draw')return;e.preventDefault();const d=near(mm(e));if(!d)return;
+    if(st.start&&add(d)){drawLines();return}
+    st.start=d;st.drag=true;e.target.setPointerCapture(e.pointerId);drawLines()});
+  pg.addEventListener('pointermove',e=>{if(!st.start||e.target.id!=='draw')return;st.rub=mm(e);drawLines()});
+  pg.addEventListener('pointerup',e=>{if(!st.drag)return;st.drag=false;const d=near(mm(e));if(d&&st.start)add(d);drawLines()});
+  $('undo').onclick=()=>{if(st.start){st.start=null;st.rub=null}else st.lines.pop();drawLines()};
+  $('clr').onclick=()=>{st.lines=[];st.start=null;st.rub=null;drawLines();say('Zeichenfläche geleert.')};
+  $('chk').onclick=()=>{
+    if(!st.lines.length){say('Zeichne zuerst den Körper ins Punkteraster.',true);return}
+    const u=[];st.lines.forEach(([p,q])=>prims(p,q,u));const {miss,extra}=compare(u,CUR.sol);
+    if(!miss&&!extra){say('Richtig!');celebrate();return}
+    const t=[];if(miss)t.push(miss+' Linienstück'+(miss>1?'e fehlen':' fehlt'));if(extra)t.push(extra+(extra>1?' sind':' ist')+' zu viel');
+    say('Noch nicht ganz: '+t.join(', ')+'.',true)};
+  /* Belohnung */
+  let raf=0;
+  function celebrate(){
+    const w=$('win');w.hidden=false;let h='';const C=['#E0407F','#F7B500','#FF8FB8','#FFD166'];
+    for(let i=0;i<30;i++){const an=Math.random()*6.283,dist=28+Math.random()*22;
+      h+=`<span class="star" style="--x:${(Math.cos(an)*dist).toFixed(1)}vmin;--y:${(Math.sin(an)*dist).toFixed(1)}vmin;--r:${Math.round(Math.random()*540-270)}deg;--d:${(Math.random()*1.8).toFixed(2)}s;--s:${18+Math.round(Math.random()*26)}px;--c:${C[i%4]}">★</span>`}
+    $('stars').innerHTML=h;
+    const F=CUR.faces,c=CUR.c;let rr=0;F.forEach(f=>f.vs.forEach(v=>rr=Math.max(rr,Math.hypot(v[0]-c[0],v[1]-c[1]))));
+    const k=250/Math.max(2.45*rr,1.414*rr+CUR.H);let th=0,t0=performance.now(),last=t0;
+    const slow=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function frame(now){const t=(now-t0)/1000,dt=Math.min(.05,(now-last)/1000);last=now;
+      th+=(slow?.6:Math.min(28,.35+.8*t*t))*dt;
+      const co=Math.cos(th),si=Math.sin(th),rot=v=>[v[0]*co-v[1]*si,v[0]*si+v[1]*co,v[2]];
+      const R=v=>rot([v[0]-c[0],v[1]-c[1],v[2]-c[2]]),P=w=>[(w[0]+w[1])*.866*k,((w[0]-w[1])*.5-w[2])*k];
+      const it=[];F.forEach(f=>{const n=rot(f.n);if(n[0]-n[1]+n[2]<=1e-6)return;const m=R([f.cell.x+.5,f.cell.y+.5,f.cell.z+.5]);it.push({f,n,d:m[0]-m[1]+m[2]})});
+      it.sort((a,b)=>a.d-b.d);let s=`<ellipse cx="0" cy="${(CUR.H*.5*k+18).toFixed(1)}" rx="${(rr*1.3*k).toFixed(1)}" ry="${(rr*.45*k).toFixed(1)}" fill="#F7D3E2" opacity=".6"/>`;
+      it.forEach(({f,n})=>{const l=n[2]*.75+n[0]*.35-n[1]*.1,fill=l>.6?'#FFFFFF':l>.3?'#FDEAF2':l>0?'#FAD7E6':'#F5C2D8';
+        s+=`<polygon points="${f.vs.map(v=>P(R(v)).map(x=>x.toFixed(1)).join(',')).join(' ')}" fill="${fill}" stroke="${fill}" stroke-width=".8"/>`;
+        const d=f.edges.filter(e=>!e.hide).map(e=>{const a=P(R(e.a)),b=P(R(e.b));return`M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`}).join('');
+        if(d)s+=`<path d="${d}" stroke="#E0407F" stroke-width="2" stroke-linecap="round" fill="none"/>`});
+      $('spin').innerHTML=s;raf=requestAnimationFrame(frame)}
+    cancelAnimationFrame(raf);raf=requestAnimationFrame(frame)}
+  function closeWin(){$('win').hidden=true;cancelAnimationFrame(raf);$('stars').innerHTML=''}
+  $('wClose').onclick=closeWin;
+  $('wNext').onclick=()=>{closeWin();st.nr=Math.min(9999,st.nr+1);fresh();render()};
   $('sol').onclick=()=>{st.sol=!st.sol;render()};
   $('prt').onclick=()=>{try{window.print()}catch(e){}if(window.self!==window.top)$('hint').style.display='block'};
   window.addEventListener('resize',fit);
