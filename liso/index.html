@@ -282,20 +282,44 @@ function prims(p,q,out){const da=q[0]-p[0],db=q[1]-p[1],g=gcd(Math.abs(da),Math.
 const skey=(a,b)=>{const k1=a.join(','),k2=b.join(',');return k1<k2?k1+'|'+k2:k2+'|'+k1};
 function normSet(sg){let ma=1e9,mb=1e9;sg.forEach(([a,b])=>{ma=Math.min(ma,a[0],b[0]);mb=Math.min(mb,a[1],b[1])});
   return new Set(sg.map(([a,b])=>skey([a[0]-ma,a[1]-mb],[b[0]-ma,b[1]-mb])))}
-function compare(u,sol){
+const canon=(p,q)=>(p[0]<q[0]||p[0]===q[0]&&p[1]<q[1])?[p,q]:[q,p];
+/* Nutzerlinien in Gitterstücke zerlegen; Linien, die zwischen Punkten enden, werden zu Teilstücken */
+function userPrims(lines){
+  const full=[],part=[];let bad=0;const isInt=p=>Math.abs(p[0]-Math.round(p[0]))<1e-6&&Math.abs(p[1]-Math.round(p[1]))<1e-6,ri=p=>p.map(Math.round);
+  lines.forEach(([p,q])=>{
+    if(isInt(p)&&isInt(q)){prims(ri(p),ri(q),full);return}
+    const P=isInt(p)?ri(p):isInt(q)?ri(q):null,d=[q[0]-p[0],q[1]-p[1]],dl=Math.hypot(...d);let st=null;
+    for(let m=1;m<=6&&!st;m++)for(let i=-m;i<=m&&!st;i++)for(let j=-m;j<=m;j++){if(Math.max(Math.abs(i),Math.abs(j))!==m||gcd(Math.abs(i),Math.abs(j))!==1)continue;
+      if(Math.abs(i*d[1]-j*d[0])<1e-6*dl&&i*d[0]+j*d[1]>0){st=[i,j];break}}
+    if(!st||!P){bad++;return}
+    const tt=r=>((r[0]-P[0])*st[0]+(r[1]-P[1])*st[1])/(st[0]*st[0]+st[1]*st[1]),t0=tt(p),t1=tt(q);
+    for(let k=Math.floor(t0+1e-6);k<t1-1e-6;k++){const lo=Math.max(t0,k)-k,hi=Math.min(t1,k+1)-k,A=[P[0]+k*st[0],P[1]+k*st[1]],B=[A[0]+st[0],A[1]+st[1]];
+      if(lo<1e-6&&hi>1-1e-6)full.push([A,B]);else{const[a,b]=canon(A,B),sw=a!==A;part.push({a,b,t0:sw?1-hi:lo,t1:sw?1-lo:hi})}}
+  });
+  return{full,part,bad};
+}
+function compare(lines,sol){
   // Lage im Raster egal: Verschiebungen per Abstimmung finden, die beste nehmen
+  const{full:u,part,bad}=userPrims(lines);
   const U=new Set(u.map(([p,q])=>skey(p,q))),pts=sg=>{const m=new Map();sg.forEach(s=>s.forEach(p=>m.set(p.join(','),p)));return[...m.values()]};
-  const up=pts(u),sp=pts(sol.req),votes=new Map();
+  const up=pts(u.concat(part.map(x=>[x.a,x.b]))),sp=pts(sol.req),votes=new Map();
   up.forEach(a=>sp.forEach(b=>{const k=(a[0]-b[0])+','+(a[1]-b[1]);votes.set(k,(votes.get(k)||0)+1)}));
   const cand=[...votes.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k])=>k.split(',').map(Number));
   let best=null;
-  cand.forEach(([da,db])=>{const sh=([p,q])=>skey([p[0]+da,p[1]+db],[q[0]+da,q[1]+db]);
-    const R=new Set(sol.req.map(sh)),O=new Set(sol.opt.map(sh));
-    const ms=sol.req.filter(s=>!U.has(sh(s))).map(([p,q])=>[[p[0]+da,p[1]+db],[q[0]+da,q[1]+db]]),
-      ex=u.filter(([p,q])=>{const k=skey(p,q);return!R.has(k)&&!O.has(k)});
-    const r={miss:ms.length,extra:ex.length,ms,ex};
+  cand.forEach(([da,db])=>{const mv=p=>[p[0]+da,p[1]+db],sh=([p,q])=>skey(mv(p),mv(q));
+    const R=new Set(sol.req.map(sh)),O=new Set(sol.opt.map(sh)),IV=new Map();
+    sol.opt.forEach(sg=>IV.set(sh(sg),sol.ivs.get(skey(...sg))||[]));
+    const ms=sol.req.filter(s=>!U.has(sh(s))).map(([p,q])=>[mv(p),mv(q)]),
+      ex=u.filter(([p,q])=>{const k=skey(p,q);return!R.has(k)&&!O.has(k)}),hid=[];
+    part.forEach(x=>{const k=skey(x.a,x.b);if(R.has(k))return;
+      if(O.has(k)&&IV.get(k).some(([s0,s1])=>x.t0>=s0-.05&&x.t1<=s1+.05))return;ex.push([x.a,x.b])});
+    // verdeckte Teile durchgezogener optionaler Linien → gestrichelt zeigen
+    u.forEach(([p,q])=>{const k=skey(p,q);if(!O.has(k))return;const[a,b]=canon(p,q),iv=IV.get(k);let t=0;
+      const seg=(t0,t1)=>{if(t1-t0>.02)hid.push([[a[0]+(b[0]-a[0])*t0,a[1]+(b[1]-a[1])*t0],[a[0]+(b[0]-a[0])*t1,a[1]+(b[1]-a[1])*t1]])};
+      iv.forEach(([s0,s1])=>{seg(t,s0);t=s1});seg(t,1)});
+    const r={miss:ms.length,extra:ex.length+bad,ms,ex,hid};
     if(!best||r.miss+r.extra<best.miss+best.extra)best=r});
-  return best||{miss:sol.req.length,extra:U.size,ms:[],ex:u};
+  return best||{miss:sol.req.length,extra:U.size+part.length+bad,ms:[],ex:u,hid:[]};
 }
 function inside(p,poly){let sign=0;for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];
   const d=((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]))/Math.hypot(b[0]-a[0],b[1]-a[1]);
@@ -307,14 +331,15 @@ function visibleSegs(faces){
   const vis=faces.map(f=>({f,w:f.n[0]-f.n[1]+f.n[2],poly:f.vs.map(ip),c:dot(f.n,f.vs[0])})).filter(o=>o.w>1e-6);
   const top=p=>{const x=(p[0]/.866+2*p[1])/2,y=(p[0]/.866-2*p[1])/2;let best=null,bt=-1e9;
     vis.forEach(o=>{if(!insideNS(p,o.poly))return;const t=(o.c-(o.f.n[0]*x+o.f.n[1]*y))/o.w;if(t>bt+1e-6){bt=t;best=o.f.plane}});return best};
-  const S=q=>[(q[0]+q[1])*.866,(q[0]-q[1])*.5],seen=new Set(),out=[],opt=[];
+  const S=q=>[(q[0]+q[1])*.866,(q[0]-q[1])*.5],seen=new Set(),out=[],opt=[],ivs=new Map();
   faces.forEach(f=>f.vs.forEach((v,i)=>{const ps=[];prims(lat(v),lat(f.vs[(i+1)%f.vs.length]),ps);
-    ps.forEach(([a,b])=>{const k=skey(a,b);if(seen.has(k))return;seen.add(k);
+    ps.forEach(([a,b])=>{[a,b]=canon(a,b);const k=skey(a,b);if(seen.has(k))return;seen.add(k);
       const p0=S(a),p1=S(b),l=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]),nx=-(p1[1]-p0[1])/l*.02,ny=(p1[0]-p0[0])/l*.02;
       const diff=t=>{const m=[p0[0]+(p1[0]-p0[0])*t,p0[1]+(p1[1]-p0[1])*t];return top([m[0]+nx,m[1]+ny])!==top([m[0]-nx,m[1]-ny])};
       const hits=[.17,.31,.69,.83].filter(diff).length;
-      if(hits===4)out.push([a,b]);else if(hits)opt.push([a,b])})}));
-  return {req:out,opt};
+      if(hits===4)out.push([a,b]);else if(hits){opt.push([a,b]);const N=40,v=[];for(let i=0;i<N;i++)v.push(diff((i+.5)/N));
+        const iv=[];v.forEach((x,i)=>{if(!x)return;if(iv.length&&iv[iv.length-1][1]===i/N)iv[iv.length-1][1]=(i+1)/N;else iv.push([i/N,(i+1)/N])});ivs.set(k,iv)}})}));
+  return {req:out,opt,ivs};
 }
 
 /* ---------- A4-Blatt ---------- */
@@ -381,7 +406,7 @@ if(typeof document!=='undefined'){
   /* Hilfen */
   [['shade','Tiefenschattierung'],['hatch','Schrägen schraffieren + Pfeil'],['heights','Höhenzahlen in der Draufsicht'],['hidden','Verdeckte Kanten gestrichelt'],['errors','Fehler nach dem Prüfen zeigen']].forEach(([k,t])=>{
     const b=document.createElement('button');b.className='tog'+(OPT[k]?' on':'');b.textContent=t;b.setAttribute('aria-pressed',!!OPT[k]);
-    b.onclick=()=>{OPT[k]=!OPT[k];b.classList.toggle('on',OPT[k]);b.setAttribute('aria-pressed',OPT[k]);save('liso-opt',OPT);if(k==='errors'&&!OPT[k])st.marks=null;render()};$('opts').appendChild(b)});
+    b.onclick=()=>{OPT[k]=!OPT[k];b.classList.toggle('on',OPT[k]);b.setAttribute('aria-pressed',OPT[k]);save('liso-opt',OPT);if(k==='errors'&&!OPT[k])st.marks=null;st.hid=null;render()};$('opts').appendChild(b)});
   /* Levelübersicht */
   const PER=60,ov={lv:1,page:0};
   const doneSet=lv=>new Set(DONE[lv]||[]);
@@ -423,7 +448,7 @@ if(typeof document!=='undefined'){
     try{localStorage.setItem('liso',JSON.stringify({lv:st.lv,nr:st.nr}))}catch(e){}
     fit();
   }
-  function fresh(){st.sol=false;st.marks=null;st.lines=[];st.start=null;st.rub=null;say('Zeichne im Punkteraster: zwei Punkte antippen oder von Punkt zu Punkt ziehen.')}
+  function fresh(){st.sol=false;st.marks=null;st.hid=null;st.lines=[];st.start=null;st.rub=null;say('Zeichne im Punkteraster: zwei Punkte antippen oder von Punkt zu Punkt ziehen.')}
   let mt=0;function say(t,bad){const m=$('msg');m.textContent=t;m.classList.toggle('bad',!!bad);m.classList.add('show');clearTimeout(mt);mt=setTimeout(()=>m.classList.remove('show'),bad?4000:2200)}
   $('prev').onclick=()=>{st.nr=Math.max(1,st.nr-1);fresh();render()};
   $('next').onclick=()=>{st.nr=Math.min(9999,st.nr+1);fresh();render()};
@@ -432,16 +457,28 @@ if(typeof document!=='undefined'){
   /* Zeichnen */
   const pt=(a,b)=>[CUR.G[0]+a*CUR.ex[0]+b*CUR.ey[0],CUR.G[1]+a*CUR.ex[1]+b*CUR.ey[1]];
   function mm(e){const r=$('draw').getBoundingClientRect();return[CUR.A.x+(e.clientX-r.left)/r.width*CUR.A.w,CUR.A.y+(e.clientY-r.top)/r.height*CUR.A.h]}
-  function near(p){let best=null,bd=CUR.L*.45;CUR.dots.forEach(d=>{const q=Math.hypot(d.x-p[0],d.y-p[1]);if(q<bd){bd=q;best=d}});return best}
+  /* zusätzliche Fangpunkte: Kreuzungen eigener Linien und Treffpunkte vom Startpunkt aus */
+  function xPts(){const out=[],L=st.lines,seen=new Set(),push=(a,b)=>{const k=a.toFixed(5)+','+b.toFixed(5);if(seen.has(k))return;seen.add(k);const[x,y]=pt(a,b);out.push({a:+a.toFixed(9),b:+b.toFixed(9),x,y})};
+    const hit=(S,d,A,B,ray)=>{const e=[B[0]-A[0],B[1]-A[1]],den=d[0]*e[1]-d[1]*e[0];if(Math.abs(den)<1e-9)return null;
+      const w=[A[0]-S[0],A[1]-S[1]],t=(w[0]*e[1]-w[1]*e[0])/den,u=(w[0]*d[1]-w[1]*d[0])/den;
+      if(u<=1e-6||u>=1-1e-6||t<=1e-6||(!ray&&t>=1-1e-6))return null;return[S[0]+t*d[0],S[1]+t*d[1]]};
+    for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const[p,q]=L[i],r=hit(p,[q[0]-p[0],q[1]-p[1]],L[j][0],L[j][1],false);if(r)push(...r)}
+    if(st.start){const S=[st.start.a,st.start.b];
+      for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){if(!i&&!j||gcd(Math.abs(i),Math.abs(j))!==1)continue;
+        L.forEach(([A,B])=>{const r=hit(S,[i,j],A,B,true);if(r)push(...r)})}}
+    return out}
+  function near(p){let best=null,bd=CUR.L*.45;CUR.dots.forEach(d=>{const q=Math.hypot(d.x-p[0],d.y-p[1]);if(q<bd){bd=q;best=d}});
+    let bx=CUR.L*.3;xPts().forEach(d=>{const q=Math.hypot(d.x-p[0],d.y-p[1]);if(q<bx&&q<bd){bx=q;bd=q;best=d}});return best}
   function drawLines(){const g=document.getElementById('ug');if(!g)return;let h='';
     st.lines.forEach(([p,q])=>{const a=pt(...p),b=pt(...q);h+=`<line x1="${f2(a[0])}" y1="${f2(a[1])}" x2="${f2(b[0])}" y2="${f2(b[1])}" stroke="#2B2B30" stroke-width=".7" stroke-linecap="round"/>`});
     if(st.start){const a=pt(st.start.a,st.start.b);
       if(st.rub)h+=`<line x1="${f2(a[0])}" y1="${f2(a[1])}" x2="${f2(st.rub[0])}" y2="${f2(st.rub[1])}" stroke="#E0407F" stroke-width=".6" stroke-dasharray="1.5 1.2"/>`;
       h+=`<circle cx="${f2(a[0])}" cy="${f2(a[1])}" r="1.6" fill="#E0407F"/>`}
+    (st.hid||[]).forEach(([p,q])=>{const a=pt(...p),b=pt(...q);h+=`<line x1="${f2(a[0])}" y1="${f2(a[1])}" x2="${f2(b[0])}" y2="${f2(b[1])}" stroke="#fff" stroke-width="1.2"/><line x1="${f2(a[0])}" y1="${f2(a[1])}" x2="${f2(b[0])}" y2="${f2(b[1])}" stroke="#2B2B30" stroke-width=".5" stroke-dasharray="1.2 1"/>`});
     if(st.marks){st.marks.ms.forEach(([p,q])=>{const a=pt(...p),b=pt(...q);h+=`<line x1="${f2(a[0])}" y1="${f2(a[1])}" x2="${f2(b[0])}" y2="${f2(b[1])}" stroke="#E0407F" stroke-width=".6" stroke-dasharray="1.2 1" stroke-linecap="round"/>`});
       st.marks.ex.forEach(([p,q])=>{const a=pt(...p),b=pt(...q);h+=`<line x1="${f2(a[0])}" y1="${f2(a[1])}" x2="${f2(b[0])}" y2="${f2(b[1])}" stroke="#E53935" stroke-width="1" stroke-linecap="round" opacity=".85"/>`})}
     g.innerHTML=h}
-  function add(d){if(d.a===st.start.a&&d.b===st.start.b)return false;st.lines.push([[st.start.a,st.start.b],[d.a,d.b]]);st.marks=null;st.start=null;st.rub=null;say(st.lines.length+' Linie'+(st.lines.length>1?'n':'')+' gezeichnet.');return true}
+  function add(d){if(d.a===st.start.a&&d.b===st.start.b)return false;st.lines.push([[st.start.a,st.start.b],[d.a,d.b]]);st.marks=null;st.hid=null;st.start=null;st.rub=null;say(st.lines.length+' Linie'+(st.lines.length>1?'n':'')+' gezeichnet.');return true}
   const pg=$('page'),ptr=new Map();let pinch=null;
   pg.addEventListener('pointerdown',e=>{if(e.target.id!=='draw')return;e.preventDefault();e.target.setPointerCapture(e.pointerId);
     ptr.set(e.pointerId,[e.clientX,e.clientY]);
@@ -468,16 +505,16 @@ if(typeof document!=='undefined'){
   function eraseAt(p){const n=st.lines.length;
     st.lines=st.lines.filter(([a,b])=>{const A=pt(...a),B=pt(...b),dx=B[0]-A[0],dy=B[1]-A[1],t=Math.max(0,Math.min(1,((p[0]-A[0])*dx+(p[1]-A[1])*dy)/(dx*dx+dy*dy)));
       return Math.hypot(A[0]+t*dx-p[0],A[1]+t*dy-p[1])>CUR.L*.28});
-    if(st.lines.length<n){st.marks=null;drawLines();say((n-st.lines.length>1?(n-st.lines.length)+' Linien':'Linie')+' gelöscht.')}}
+    if(st.lines.length<n){st.marks=null;st.hid=null;drawLines();say((n-st.lines.length>1?(n-st.lines.length)+' Linien':'Linie')+' gelöscht.')}}
   $('era').onclick=()=>{st.erase=!st.erase;st.start=null;st.rub=null;drawLines();$('era').classList.toggle('on',st.erase);$('draw').style.cursor=st.erase?'cell':'crosshair';
     say(st.erase?'Radierer an: Linien antippen oder darüberwischen.':'Radierer aus: weiter zeichnen.')};
-  $('undo').onclick=()=>{if(st.start){st.start=null;st.rub=null}else st.lines.pop();st.marks=null;drawLines()};
-  $('clr').onclick=()=>{st.lines=[];st.marks=null;st.start=null;st.rub=null;drawLines();say('Zeichenfläche geleert.')};
+  $('undo').onclick=()=>{if(st.start){st.start=null;st.rub=null}else st.lines.pop();st.marks=null;st.hid=null;drawLines()};
+  $('clr').onclick=()=>{st.lines=[];st.marks=null;st.hid=null;st.start=null;st.rub=null;drawLines();say('Zeichenfläche geleert.')};
   $('chk').onclick=()=>{
     if(!st.lines.length){say('Zeichne zuerst den Körper ins Punkteraster.',true);return}
-    const u=[];st.lines.forEach(([p,q])=>prims(p,q,u));const r=compare(u,CUR.sol),{miss,extra}=r;
-    if(!miss&&!extra){st.marks=null;const d=doneSet(st.lv);d.add(st.nr);DONE[st.lv]=[...d];save('liso-done',DONE);render();say('Richtig!');celebrate();return}
-    if(OPT.errors){st.marks=r;drawLines()}
+    const r=compare(st.lines,CUR.sol),{miss,extra}=r;st.hid=r.hid;
+    if(!miss&&!extra){st.marks=null;st.hid=null;st.hid=r.hid;const d=doneSet(st.lv);d.add(st.nr);DONE[st.lv]=[...d];save('liso-done',DONE);render();say('Richtig!');celebrate();return}
+    if(OPT.errors)st.marks=r;drawLines();
     const t=[];if(miss)t.push(miss+' Linienstück'+(miss>1?'e fehlen':' fehlt'));if(extra)t.push(extra+(extra>1?' sind':' ist')+' zu viel');
     say('Noch nicht ganz: '+t.join(', ')+'.'+(OPT.errors?' Gestrichelt = fehlt, rot = zu viel.':''),true)};
   /* Belohnung */
