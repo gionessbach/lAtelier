@@ -6,6 +6,13 @@
 <title>lAtelier – Zeichnen und kreativ werden</title>
 <meta name="description" content="lAtelier: kleine Web-Apps zum Zeichnen und kreativen Arbeiten. Mit lIso isometrisches Zeichnen üben – A4-Übungsblätter zum Ausdrucken, mit Lösung.">
 <meta name="theme-color" content="#E0407F">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="lAtelier">
+
 <style>
 :root{--pink:#E0407F;--pink-d:#B8285F;--pink-l:#FCE4EE;--ink:#2B2B30;--bg:#FFF6FA}
 *{box-sizing:border-box}
@@ -42,5 +49,6 @@ footer{padding:0 max(5vw,18px) 32px;color:#a8949d;font-size:13px}
   <div class="soon">Weitere l-Apps folgen …</div>
 </main>
 <footer>lAtelier</footer>
+<script>if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))try{navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{})}catch(e){}</script>
 </body>
 </html>

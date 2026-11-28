@@ -6,6 +6,13 @@
 <title>lIso – Isometrisch zeichnen üben</title>
 <meta name="description" content="lIso aus dem lAtelier: Übungsblätter für isometrisches Zeichnen. Drei Ansichten in eine isometrische Zeichnung übertragen – A4, druckbar, mit Lösung.">
 <meta name="theme-color" content="#E0407F">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="lAtelier">
+
 <style>
 :root{--pink:#E0407F;--pink-d:#B8285F;--pink-l:#FCE4EE;--ink:#2B2B30;--bg:#FFF6FA}
 *{box-sizing:border-box}
@@ -409,5 +416,6 @@ if(typeof document!=='undefined'){
 }
 if(typeof module!=='undefined')module.exports={sheetSVG};
 </script>
+<script>if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))try{navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{})}catch(e){}</script>
 </body>
 </html>
