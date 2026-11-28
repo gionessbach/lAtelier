@@ -87,6 +87,7 @@ input[type=number]{width:64px;font:inherit;font-size:16px;text-align:center;bord
   <button id="zFit" aria-label="Zeichenfläche heranholen">⤢</button>
   <button id="zIn" aria-label="Vergrößern">+</button>
   <span class="sep"></span>
+  <button id="era" aria-label="Radierer: Linien antippen zum Löschen" title="Radierer">⌫</button>
   <button id="undo" aria-label="Letzte Linie entfernen">↶</button>
   <button id="clr" aria-label="Zeichnung löschen">✕</button>
   <button id="chk" class="main">✔ Prüfen</button>
@@ -333,7 +334,7 @@ if(typeof document!=='undefined'){
   $('menuBtn').onclick=e=>{e.stopPropagation();const o=menu.classList.toggle('open');$('menuBtn').setAttribute('aria-expanded',o)};
   document.addEventListener('pointerdown',e=>{if(menu.classList.contains('open')&&!menu.contains(e.target)&&e.target.id!=='menuBtn')menu.classList.remove('open')});
   function render(){
-    $('page').innerHTML=sheetSVG(st.lv,st.nr,st.sol)+'<div id="draw"></div>';$('nr').value=st.nr;drawLines();
+    $('page').innerHTML=sheetSVG(st.lv,st.nr,st.sol)+'<div id="draw"></div>';$('nr').value=st.nr;drawLines();if(st.erase)$('draw').style.cursor='cell';
     lvBox.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.lv===st.lv));$('info').textContent=`Aufgabe ${st.nr} · ${LEVELS[st.lv].name}`;
     $('sol').textContent=st.sol?'Lösung ausblenden':'Lösung zeigen';$('sol').classList.toggle('on',st.sol);
     try{localStorage.setItem('liso',JSON.stringify({lv:st.lv,nr:st.nr}))}catch(e){}
@@ -364,6 +365,7 @@ if(typeof document!=='undefined'){
       const [a,b]=[...ptr.values()],r=stg.getBoundingClientRect(),w=$('wrap'),s0=base()*st.zoom,m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
       pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:st.zoom,px:(stg.scrollLeft+m[0]-r.left-w.offsetLeft)/s0,py:(stg.scrollTop+m[1]-r.top-w.offsetTop)/s0};return}
     if(ptr.size>2||pinch)return;
+    if(st.erase){st.erasing=true;eraseAt(mm(e));return}
     const d=near(mm(e));if(!d)return;
     if(st.start&&add(d)){drawLines();return}
     st.pre=st.start;st.start=d;st.drag=true;drawLines()});
@@ -371,11 +373,19 @@ if(typeof document!=='undefined'){
     if(pinch&&ptr.size===2){const [a,b]=[...ptr.values()],r=stg.getBoundingClientRect(),w=$('wrap'),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
       st.zoom=Math.max(1,Math.min(5,pinch.z*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d));fit();const s1=base()*st.zoom;
       stg.scrollLeft=pinch.px*s1+w.offsetLeft-(m[0]-r.left);stg.scrollTop=pinch.py*s1+w.offsetTop-(m[1]-r.top);return}
+    if(st.erasing&&!pinch){eraseAt(mm(e));return}
     if(st.start&&!pinch){st.rub=mm(e);drawLines()}});
   const up=e=>{if(!ptr.has(e.pointerId))return;ptr.delete(e.pointerId);
     if(pinch){if(!ptr.size)pinch=null;return}
+    if(st.erasing){st.erasing=false;return}
     if(!st.drag)return;st.drag=false;if(e.type==='pointerup'){const d=near(mm(e));if(d&&st.start)add(d)}drawLines()};
   pg.addEventListener('pointerup',up);pg.addEventListener('pointercancel',up);
+  function eraseAt(p){const n=st.lines.length;
+    st.lines=st.lines.filter(([a,b])=>{const A=pt(...a),B=pt(...b),dx=B[0]-A[0],dy=B[1]-A[1],t=Math.max(0,Math.min(1,((p[0]-A[0])*dx+(p[1]-A[1])*dy)/(dx*dx+dy*dy)));
+      return Math.hypot(A[0]+t*dx-p[0],A[1]+t*dy-p[1])>CUR.L*.28});
+    if(st.lines.length<n){drawLines();say((n-st.lines.length>1?(n-st.lines.length)+' Linien':'Linie')+' gelöscht.')}}
+  $('era').onclick=()=>{st.erase=!st.erase;st.start=null;st.rub=null;drawLines();$('era').classList.toggle('on',st.erase);$('draw').style.cursor=st.erase?'cell':'crosshair';
+    say(st.erase?'Radierer an: Linien antippen oder darüberwischen.':'Radierer aus: weiter zeichnen.')};
   $('undo').onclick=()=>{if(st.start){st.start=null;st.rub=null}else st.lines.pop();drawLines()};
   $('clr').onclick=()=>{st.lines=[];st.start=null;st.rub=null;drawLines();say('Zeichenfläche geleert.')};
   $('chk').onclick=()=>{
