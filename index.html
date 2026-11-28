@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lAtelier – Zeichnen und kreativ werden</title>
+<meta name="description" content="lAtelier: kleine Web-Apps zum Zeichnen und kreativen Arbeiten. Mit lIso isometrisches Zeichnen üben – A4-Übungsblätter zum Ausdrucken, mit Lösung.">
+<meta name="theme-color" content="#E0407F">
+<style>
+:root{--pink:#E0407F;--pink-d:#B8285F;--pink-l:#FCE4EE;--ink:#2B2B30;--bg:#FFF6FA}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+header{background:var(--pink);color:#fff;padding:clamp(28px,6vw,56px) max(5vw,18px)}
+.brand{display:flex;align-items:center;gap:16px}
+.logo{width:64px;height:64px;border-radius:16px;background:#fff;display:grid;place-items:center;font:700 italic 44px Georgia,serif;color:var(--pink);box-shadow:0 3px 0 var(--pink-d)}
+h1{margin:0;font-size:clamp(32px,6vw,48px);line-height:1.05}
+h1 i{font-family:Georgia,serif}
+header p{margin:10px 0 0;max-width:36em;opacity:.95}
+main{padding:clamp(24px,4vw,48px) max(5vw,18px);display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px;max-width:1100px}
+.app{display:block;background:#fff;border-radius:18px;padding:20px;text-decoration:none;color:inherit;box-shadow:0 6px 20px rgba(184,40,95,.12);border:2px solid transparent}
+.app:hover,.app:focus-visible{border-color:var(--pink);outline:none}
+.app svg{width:100%;height:150px;display:block;background:var(--pink-l);border-radius:12px;margin-bottom:14px}
+.app h2{margin:0 0 4px;font-size:22px}
+.app h2 i{font-family:Georgia,serif;color:var(--pink)}
+.app p{margin:0;color:#6b5a62;font-size:15px}
+.soon{display:grid;place-items:center;border:2px dashed #f3cadb;border-radius:18px;color:#a8949d;min-height:120px;padding:20px;text-align:center}
+footer{padding:0 max(5vw,18px) 32px;color:#a8949d;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">l</div><h1><i>l</i>Atelier</h1></div>
+  <p>Kleine Apps zum Zeichnen und kreativen Arbeiten – zum Üben am Tablet und zum Ausdrucken.</p>
+</header>
+<main>
+  <a class="app" href="liso/">
+    <svg viewBox="0 0 200 120" aria-hidden="true"><g fill="#B8285F" opacity=".35"><circle cx="40" cy="30" r="1.6"/><circle cx="160" cy="30" r="1.6"/><circle cx="40" cy="90" r="1.6"/><circle cx="160" cy="90" r="1.6"/></g>
+      <g stroke="#E0407F" stroke-width="2.2" stroke-linejoin="round"><path d="M100 22 135 42 100 62 65 42Z" fill="#fff"/><path d="M65 42 100 62 100 102 65 82Z" fill="#FAD7E6"/><path d="M135 42 100 62 100 102 135 82Z" fill="#F5C2D8"/></g></svg>
+    <h2><i>l</i>Iso</h2>
+    <p>Isometrisch zeichnen üben: drei Ansichten ins Punkteraster übertragen. A4 zum Drucken, mit Lösung.</p>
+  </a>
+  <div class="soon">Weitere l-Apps folgen …</div>
+</main>
+<footer>lAtelier</footer>
+</body>
+</html>
