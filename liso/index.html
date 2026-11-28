@@ -224,15 +224,17 @@ const skey=(a,b)=>{const k1=a.join(','),k2=b.join(',');return k1<k2?k1+'|'+k2:k2
 function normSet(sg){let ma=1e9,mb=1e9;sg.forEach(([a,b])=>{ma=Math.min(ma,a[0],b[0]);mb=Math.min(mb,a[1],b[1])});
   return new Set(sg.map(([a,b])=>skey([a[0]-ma,a[1]-mb],[b[0]-ma,b[1]-mb])))}
 function compare(u,sol){
-  const mn=sg=>{let a=1e9,b=1e9;sg.forEach(([p,q])=>{a=Math.min(a,p[0],q[0]);b=Math.min(b,p[1],q[1])});return[a,b]};
-  const U=new Set(u.map(([p,q])=>skey(p,q))),mu=mn(u),m1=mn(sol.req),m2=mn(sol.req.concat(sol.opt));
+  // Lage im Raster egal: Verschiebungen per Abstimmung finden, die beste nehmen
+  const U=new Set(u.map(([p,q])=>skey(p,q))),pts=sg=>{const m=new Map();sg.forEach(s=>s.forEach(p=>m.set(p.join(','),p)));return[...m.values()]};
+  const up=pts(u),sp=pts(sol.req),votes=new Map();
+  up.forEach(a=>sp.forEach(b=>{const k=(a[0]-b[0])+','+(a[1]-b[1]);votes.set(k,(votes.get(k)||0)+1)}));
+  const cand=[...votes.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k])=>k.split(',').map(Number));
   let best=null;
-  [[m1[0],m1[1]],[m2[0],m2[1]],[m1[0],m2[1]],[m2[0],m1[1]]].forEach(([ma,mb])=>{
-    const da=mu[0]-ma,db=mu[1]-mb,sh=([p,q])=>skey([p[0]+da,p[1]+db],[q[0]+da,q[1]+db]);
+  cand.forEach(([da,db])=>{const sh=([p,q])=>skey([p[0]+da,p[1]+db],[q[0]+da,q[1]+db]);
     const R=new Set(sol.req.map(sh)),O=new Set(sol.opt.map(sh));
     const r={miss:[...R].filter(k=>!U.has(k)).length,extra:[...U].filter(k=>!R.has(k)&&!O.has(k)).length};
     if(!best||r.miss+r.extra<best.miss+best.extra)best=r});
-  return best;
+  return best||{miss:sol.req.length,extra:U.size};
 }
 function inside(p,poly){let sign=0;for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];
   const d=((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]))/Math.hypot(b[0]-a[0],b[1]-a[1]);
