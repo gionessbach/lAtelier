@@ -52,9 +52,26 @@ input[type=number]{width:64px;font:inherit;font-size:16px;text-align:center;bord
 .star{position:absolute;left:50%;top:42%;font-size:var(--s);color:var(--c);opacity:0;animation:fly 1.8s ease-out var(--d) infinite;pointer-events:none}
 @keyframes fly{0%{transform:translate(-50%,-50%) scale(.2) rotate(0);opacity:0}15%{opacity:1}100%{transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) scale(1.1) rotate(var(--r));opacity:0}}
 @media (prefers-reduced-motion:reduce){.star{animation-duration:4s}}
+#lvBtn{background:rgba(255,255,255,.2);color:#fff;font-size:18px;min-width:40px}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;background:#fff;border:1px solid #f3cadb;text-align:left}
+.tog::after{content:'';width:36px;height:20px;border-radius:10px;flex:none;background:radial-gradient(circle 7px at 10px 50%,#fff 96%,transparent 100%),#d9c3cd}
+.tog.on{background:#fff;color:var(--ink)}.tog.on::after{background:radial-gradient(circle 7px at 26px 50%,#fff 96%,transparent 100%),var(--pink)}
+.ovl{position:fixed;inset:0;z-index:40;background:rgba(43,43,48,.35);display:flex;align-items:flex-end;justify-content:center}
+.ovl[hidden]{display:none}
+.sheet{background:#fff;width:min(640px,100%);max-height:88dvh;border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+.sheet h2{margin:0;font-size:18px;display:flex;justify-content:space-between;align-items:center}
+.tabs{display:flex;gap:6px;overflow-x:auto}
+.tabs button{flex:1;white-space:nowrap;display:flex;flex-direction:column;line-height:1.2;padding:6px}
+.tabs small{font-size:11px;opacity:.85}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:6px;overflow-y:auto;padding:2px}
+.tile{min-height:44px;padding:0;background:#faf3f6;color:var(--ink);position:relative;font-variant-numeric:tabular-nums}
+.tile.done{background:var(--pink);color:#fff}
+.tile.done::after{content:'✓';position:absolute;top:1px;right:4px;font-size:11px}
+.tile.cur{outline:2px solid var(--pink-d);outline-offset:1px}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:#7a6570}
 @page{size:A4;margin:0}
 @media print{
-  header,.menu,.tools,#msg,#draw,.win{display:none!important}
+  header,.menu,.tools,#msg,#draw,.win,.ovl{display:none!important}
   html,body{background:#fff}
   .stage{position:static;padding:0;display:block;overflow:visible}
   .wrap{width:auto!important;height:auto!important}
@@ -66,10 +83,11 @@ input[type=number]{width:64px;font:inherit;font-size:16px;text-align:center;bord
 <header>
   <a href="https://gionessbach.github.io/lAtelier/" class="logo" aria-label="Zur lAtelier-Startseite">l</a>
   <h1><b>l</b>Iso</h1><span id="info"></span>
+  <button id="lvBtn" aria-label="Levelübersicht">▦</button>
   <button id="menuBtn" aria-label="Menü" aria-expanded="false">☰</button>
 </header>
 <div class="menu" id="menu">
-  <div class="grp" id="lv"><span>Stufe</span></div>
+  <button id="lvOpen" class="main">▦ Levelübersicht</button>
   <div class="grp"><span>Aufgabe</span>
     <button id="prev" aria-label="Vorherige Aufgabe">◀</button>
     <input id="nr" type="number" min="1" max="9999" value="1" aria-label="Aufgabennummer">
@@ -80,6 +98,7 @@ input[type=number]{width:64px;font:inherit;font-size:16px;text-align:center;bord
     <button id="sol">Lösung zeigen</button>
     <button id="prt">Drucken</button>
   </div>
+  <div class="grp" id="opts"><span>Hilfen</span></div>
   <div id="hint" style="display:none;font-size:13px;color:#8a7680">Hier in der Vorschau ist Drucken gesperrt – öffne lIso dafür direkt im Browser: <a href="https://gionessbach.github.io/lAtelier/liso/" style="color:#B8285F">gionessbach.github.io/lAtelier/liso</a></div>
 </div>
 <div class="tools">
@@ -96,6 +115,12 @@ input[type=number]{width:64px;font:inherit;font-size:16px;text-align:center;bord
 <div class="win" id="win" hidden><div id="stars"></div><div class="card">
   <svg id="spin" viewBox="-150 -150 300 300"></svg><h2>Richtig!</h2><p>Der Körper stimmt genau.</p>
   <button id="wNext" class="main">Nächste Aufgabe</button> <button id="wClose">Schließen</button></div></div>
+<div class="ovl" id="lvl" hidden><div class="sheet" role="dialog" aria-label="Levelübersicht">
+  <h2>Levelübersicht <button id="lvClose" aria-label="Schließen">✕</button></h2>
+  <div class="tabs" id="tabs"></div>
+  <div class="tiles" id="tiles"></div>
+  <div class="pager"><button id="pgPrev" aria-label="Vorherige Seite">◀</button><span id="pgInfo"></span><button id="pgNext" aria-label="Nächste Seite">▶</button></div>
+</div></div>
 <div class="stage" id="stage"><div class="wrap" id="wrap"><div class="page" id="page"></div></div></div>
 
 <script>
@@ -194,7 +219,7 @@ const f2=x=>x.toFixed(2);
 function draw(faces,proj,vis,depth,style){
   let s='';
   faces.filter(f=>vis(f.n)>1e-6).sort((a,b)=>depth(a.cell)-depth(b.cell)).forEach(f=>{
-    s+=`<polygon points="${f.vs.map(v=>proj(v).map(f2).join(',')).join(' ')}" fill="${style.fill(f.n)}" stroke="${style.fill(f.n)}" stroke-width=".25"/>`;
+    const fc=style.fill(f.n,f);s+=`<polygon points="${f.vs.map(v=>proj(v).map(f2).join(',')).join(' ')}" fill="${fc}" stroke="${fc}" stroke-width=".25"/>`;if(style.extra)s+=style.extra(f);
     const d=f.edges.filter(e=>!e.hide).map(e=>{const a=proj(e.a),b=proj(e.b);return`M${f2(a[0])} ${f2(a[1])}L${f2(b[0])} ${f2(b[1])}`}).join('');
     if(d)s+=`<path d="${d}" stroke="${style.stroke}" stroke-width="${style.w}" stroke-linecap="round" fill="none"/>`;
   });
@@ -202,18 +227,52 @@ function draw(faces,proj,vis,depth,style){
 }
 function bbox(faces,proj){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;faces.forEach(f=>f.vs.forEach(v=>{const[x,y]=proj(v);x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}));return{x0,y0,x1,y1}}
 
+let OPT={shade:false,hatch:false,heights:false,hidden:false,errors:true};
 const VIEWS={
-  D:{label:'Draufsicht (von oben)',  p:(v,u)=>[v[0]*u,-v[1]*u], vis:n=>n[2],  depth:c=>c.z},
-  V:{label:'Vorderansicht (von vorn)',p:(v,u)=>[v[0]*u,-v[2]*u], vis:n=>-n[1], depth:c=>-c.y},
-  S:{label:'Seitenansicht (von rechts)',p:(v,u)=>[v[1]*u,-v[2]*u],vis:n=>n[0], depth:c=>c.x}
+  D:{label:'Draufsicht (von oben)',  p:(v,u)=>[v[0]*u,-v[1]*u], vis:n=>n[2],  depth:c=>c.z, ax:[0,1,1,-1,2,1]},
+  V:{label:'Vorderansicht (von vorn)',p:(v,u)=>[v[0]*u,-v[2]*u], vis:n=>-n[1], depth:c=>-c.y,ax:[0,1,2,-1,1,-1]},
+  S:{label:'Seitenansicht (von rechts)',p:(v,u)=>[v[1]*u,-v[2]*u],vis:n=>n[0], depth:c=>c.x, ax:[1,1,2,-1,0,1]}
 };
+const mix=(a,b,t)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.substr(i,2),16)*(1-t)+parseInt(b.substr(i,2),16)*t).toString(16).padStart(2,'0')).join('');
+/* sichtbare Linienstücke einer Ansicht (Modellkoordinaten ×2) */
+function orthoVisible(faces,V){
+  const[ui,us,vi,vs,wi,ws]=V.ax,pr=v=>V.p(v,1);
+  const vis=faces.filter(f=>f.n[wi]*ws>1e-6).map(f=>({f,poly:f.vs.map(pr),c:dot(f.n,f.vs[0])}));
+  const top=p=>{const X=[0,0,0];X[ui]=p[0]/us;X[vi]=p[1]/vs;let best=null,bt=-1e9;
+    vis.forEach(o=>{if(!insideNS(p,o.poly))return;const n=o.f.n,w=(o.c-n[ui]*X[ui]-n[vi]*X[vi])/n[wi],t=w*ws;if(t>bt+1e-6){bt=t;best=o.f.plane}});return best};
+  const seen=new Map(),hid=[];
+  faces.forEach(f=>f.edges.forEach(e=>{const ps=[];prims(pr(e.a).map(x=>Math.round(x*2)),pr(e.b).map(x=>Math.round(x*2)),ps);
+    ps.forEach(([a,b])=>{const k=skey(a,b);let v=seen.get(k);
+      if(v===undefined){const p0=[a[0]/2,a[1]/2],p1=[b[0]/2,b[1]/2],l=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]),nx=-(p1[1]-p0[1])/l*.02,ny=(p1[0]-p0[0])/l*.02;
+        v=[.17,.31,.69,.83].some(t=>{const m=[p0[0]+(p1[0]-p0[0])*t,p0[1]+(p1[1]-p0[1])*t];return top([m[0]+nx,m[1]+ny])!==top([m[0]-nx,m[1]-ny])});seen.set(k,v)}
+      if(!v&&!e.hide)hid.push([a,b])})}));
+  return hid;
+}
 function viewSVG(faces,key,cx,cy,maxW,maxH){
-  const V=VIEWS[key];let u=1;const b0=bbox(faces,v=>V.p(v,1));
-  u=Math.min(9,maxW/(b0.x1-b0.x0),maxH/(b0.y1-b0.y0));
+  const V=VIEWS[key];const b0=bbox(faces,v=>V.p(v,1));
+  const u=Math.min(9,maxW/(b0.x1-b0.x0),maxH/(b0.y1-b0.y0));
   const b=bbox(faces,v=>V.p(v,u)),ox=cx-(b.x0+b.x1)/2,oy=cy-(b.y0+b.y1)/2;
   const proj=v=>{const q=V.p(v,u);return[q[0]+ox,q[1]+oy]};
-  return draw(faces,proj,V.vis,V.depth,{fill:()=>'#fff',stroke:'#2B2B30',w:.45});
+  const[ , , , ,wi,ws]=V.ax,dv=v=>v[wi]*ws;let d0=1e9,d1=-1e9;faces.forEach(f=>f.vs.forEach(v=>{d0=Math.min(d0,dv(v));d1=Math.max(d1,dv(v))}));
+  const slant=n=>!n.some(x=>Math.abs(Math.abs(x)-1)<1e-9);
+  const style={stroke:'#2B2B30',w:.45,
+    fill:(n,f)=>{if(!OPT.shade||!f)return'#fff';const c=f.vs.reduce((s,v)=>s+dv(v),0)/f.vs.length;return mix('#FFFFFF','#D69BB5',(d1-c)/((d1-d0)||1)*.9)},
+    extra:f=>{if(!OPT.hatch||!slant(f.n))return'';
+      let x=`<polygon points="${f.vs.map(v=>proj(v).map(f2).join(',')).join(' ')}" fill="url(#hx)"/>`;
+      const n=f.n,g=[n[0]*n[2],n[1]*n[2],-1+n[2]*n[2]],gl=Math.hypot(...g);if(gl<1e-6)return x;
+      const c=[0,1,2].map(i=>f.vs.reduce((s,v)=>s+v[i],0)/f.vs.length),A=proj(c.map((v,i)=>v-g[i]/gl*.22)),B=proj(c.map((v,i)=>v+g[i]/gl*.22));
+      const dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<u*.12)return x;
+      const ux=dx/L,uy=dy/L,h=Math.min(1.4,u*.18);
+      return x+`<path d="M${f2(A[0])} ${f2(A[1])}L${f2(B[0])} ${f2(B[1])}" stroke="#B8285F" stroke-width=".45" stroke-linecap="round"/><path d="M${f2(B[0])} ${f2(B[1])}L${f2(B[0]-ux*h-uy*h*.6)} ${f2(B[1]-uy*h+ux*h*.6)}L${f2(B[0]-ux*h+uy*h*.6)} ${f2(B[1]-uy*h-ux*h*.6)}Z" fill="#B8285F"/>`}};
+  let s=draw(faces,proj,V.vis,V.depth,style);
+  if(OPT.hidden){const d=orthoVisible(faces,V).map(([a,b2])=>`M${f2(a[0]/2*u+ox)} ${f2(a[1]/2*u+oy)}L${f2(b2[0]/2*u+ox)} ${f2(b2[1]/2*u+oy)}`).join('');
+    if(d)s+=`<path d="${d}" stroke="#2B2B30" stroke-width=".3" stroke-dasharray="1 .8" fill="none"/>`}
+  if(OPT.heights&&key==='D'){const col=new Map();CUR_CELLS.forEach(c=>{const k=c.x+','+c.y;col.set(k,(col.get(k)||0)+1)});
+    col.forEach((h,k)=>{const[x,y]=k.split(',').map(Number),q=proj([x+.2,y+.8,0]);
+      s+=`<text x="${f2(q[0])}" y="${f2(q[1]+u*.13)}" text-anchor="middle" font-size="${f2(u*.36)}" font-weight="700" fill="#B8285F" stroke="#fff" stroke-width="${f2(u*.12)}" paint-order="stroke">${h}</text>`})}
+  return s;
 }
+let CUR_CELLS=[];
 
 /* ---------- Prüfen: sichtbare Kanten als Gitterstücke ---------- */
 let CUR=null;
@@ -232,9 +291,11 @@ function compare(u,sol){
   let best=null;
   cand.forEach(([da,db])=>{const sh=([p,q])=>skey([p[0]+da,p[1]+db],[q[0]+da,q[1]+db]);
     const R=new Set(sol.req.map(sh)),O=new Set(sol.opt.map(sh));
-    const r={miss:[...R].filter(k=>!U.has(k)).length,extra:[...U].filter(k=>!R.has(k)&&!O.has(k)).length};
+    const ms=sol.req.filter(s=>!U.has(sh(s))).map(([p,q])=>[[p[0]+da,p[1]+db],[q[0]+da,q[1]+db]]),
+      ex=u.filter(([p,q])=>{const k=skey(p,q);return!R.has(k)&&!O.has(k)});
+    const r={miss:ms.length,extra:ex.length,ms,ex};
     if(!best||r.miss+r.extra<best.miss+best.extra)best=r});
-  return best||{miss:sol.req.length,extra:U.size};
+  return best||{miss:sol.req.length,extra:U.size,ms:[],ex:u};
 }
 function inside(p,poly){let sign=0;for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];
   const d=((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]))/Math.hypot(b[0]-a[0],b[1]-a[1]);
@@ -258,10 +319,10 @@ function visibleSegs(faces){
 
 /* ---------- A4-Blatt ---------- */
 function sheetSVG(lv,nr,showSol){
-  const P=LEVELS[lv],faces=buildFaces(generate(lv,nr));
+  const P=LEVELS[lv];CUR_CELLS=generate(lv,nr);const faces=buildFaces(CUR_CELLS);
   const PINK='#E0407F';
   let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 297" font-family="Helvetica,Arial,sans-serif" stroke-linejoin="round">`;
-  s+=`<rect width="210" height="297" fill="#fff"/>`;
+  s+=`<defs><pattern id="hx" width="1.4" height="1.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="1.4" stroke="#B8285F" stroke-width=".22" opacity=".7"/></pattern></defs><rect width="210" height="297" fill="#fff"/>`;
   // Kopf
   s+=`<rect x="12" y="10" width="9" height="9" rx="2.2" fill="${PINK}"/><text x="16.5" y="17.3" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-weight="700" font-size="7.5" fill="#fff">l</text>`;
   s+=`<text x="24" y="17" font-size="6" font-weight="700" fill="#2B2B30"><tspan fill="${PINK}" font-family="Georgia,serif" font-style="italic">l</tspan>Iso</text>`;
@@ -314,8 +375,29 @@ function sheetSVG(lv,nr,showSol){
 if(typeof document!=='undefined'){
   const st={lv:2,nr:1,sol:false,lines:[],start:null,drag:false,rub:null};
   try{const o=JSON.parse(localStorage.getItem('liso')||'{}');if(o.lv)st.lv=o.lv;if(o.nr)st.nr=o.nr}catch(e){}
-  const $=id=>document.getElementById(id),lvBox=$('lv');
-  Object.entries(LEVELS).forEach(([k,P])=>{const b=document.createElement('button');b.textContent=k+' · '+P.name;b.dataset.lv=k;b.onclick=()=>{st.lv=+k;fresh();render()};lvBox.appendChild(b)});
+  const $=id=>document.getElementById(id),menu=$('menu');
+  const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+  OPT=Object.assign(OPT,load('liso-opt',{}));let DONE=load('liso-done',{});
+  /* Hilfen */
+  [['shade','Tiefenschattierung'],['hatch','Schrägen schraffieren + Pfeil'],['heights','Höhenzahlen in der Draufsicht'],['hidden','Verdeckte Kanten gestrichelt'],['errors','Fehler nach dem Prüfen zeigen']].forEach(([k,t])=>{
+    const b=document.createElement('button');b.className='tog'+(OPT[k]?' on':'');b.textContent=t;b.setAttribute('aria-pressed',!!OPT[k]);
+    b.onclick=()=>{OPT[k]=!OPT[k];b.classList.toggle('on',OPT[k]);b.setAttribute('aria-pressed',OPT[k]);save('liso-opt',OPT);if(k==='errors'&&!OPT[k])st.marks=null;render()};$('opts').appendChild(b)});
+  /* Levelübersicht */
+  const PER=60,ov={lv:1,page:0};
+  const doneSet=lv=>new Set(DONE[lv]||[]);
+  function drawLevels(){
+    $('tabs').innerHTML=Object.entries(LEVELS).map(([k,P])=>`<button data-k="${k}" class="${+k===ov.lv?'on':''}">${k} · ${P.name}<small>✓ ${(DONE[k]||[]).length} gelöst</small></button>`).join('');
+    const d=doneSet(ov.lv),a=ov.page*PER+1;let h='';
+    for(let n=a;n<a+PER&&n<=9999;n++)h+=`<button class="tile${d.has(n)?' done':''}${ov.lv===st.lv&&n===st.nr?' cur':''}" data-n="${n}" aria-label="Aufgabe ${n}${d.has(n)?', gelöst':''}">${n}</button>`;
+    $('tiles').innerHTML=h;$('pgInfo').textContent=`Aufgaben ${a}–${Math.min(9999,a+PER-1)}`}
+  function openLevels(){menu.classList.remove('open');ov.lv=st.lv;ov.page=Math.floor((st.nr-1)/PER);drawLevels();$('lvl').hidden=false}
+  $('lvBtn').onclick=openLevels;$('lvOpen').onclick=openLevels;
+  $('lvClose').onclick=()=>$('lvl').hidden=true;
+  $('lvl').onclick=e=>{if(e.target.id==='lvl')$('lvl').hidden=true};
+  $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;ov.lv=+b.dataset.k;ov.page=0;drawLevels()};
+  $('tiles').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.lv=ov.lv;st.nr=+b.dataset.n;fresh();render();$('lvl').hidden=true};
+  $('pgPrev').onclick=()=>{if(ov.page>0){ov.page--;drawLevels()}};
+  $('pgNext').onclick=()=>{if((ov.page+1)*PER<9999){ov.page++;drawLevels()}};
   const stg=$('stage');st.zoom=1;
   const base=()=>Math.min(stg.clientWidth-20,900)/$('page').offsetWidth;
   function fit(){const sc=base()*st.zoom,pg=$('page');pg.style.transform=`scale(${sc})`;$('wrap').style.width=pg.offsetWidth*sc+'px';$('wrap').style.height=pg.offsetHeight*sc+'px'}
@@ -332,17 +414,16 @@ if(typeof document!=='undefined'){
     const s1=base()*st.zoom,w=$('wrap');stg.scrollLeft=w.offsetLeft+105*mmPx*s1-r.width/2;stg.scrollTop=w.offsetTop+206.5*mmPx*s1-r.height/2};
   stg.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();zoomAt(st.zoom*Math.exp(-e.deltaY*.01),e.clientX,e.clientY)},{passive:false});
   /* Menü */
-  const menu=$('menu');
-  $('menuBtn').onclick=e=>{e.stopPropagation();const o=menu.classList.toggle('open');$('menuBtn').setAttribute('aria-expanded',o)};
+    $('menuBtn').onclick=e=>{e.stopPropagation();const o=menu.classList.toggle('open');$('menuBtn').setAttribute('aria-expanded',o)};
   document.addEventListener('pointerdown',e=>{if(menu.classList.contains('open')&&!menu.contains(e.target)&&e.target.id!=='menuBtn')menu.classList.remove('open')});
   function render(){
     $('page').innerHTML=sheetSVG(st.lv,st.nr,st.sol)+'<div id="draw"></div>';$('nr').value=st.nr;drawLines();if(st.erase)$('draw').style.cursor='cell';
-    lvBox.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.lv===st.lv));$('info').textContent=`Aufgabe ${st.nr} · ${LEVELS[st.lv].name}`;
+    $('info').textContent=`Aufgabe ${st.nr} · ${LEVELS[st.lv].name}${doneSet(st.lv).has(st.nr)?' ✓':''}`;
     $('sol').textContent=st.sol?'Lösung ausblenden':'Lösung zeigen';$('sol').classList.toggle('on',st.sol);
     try{localStorage.setItem('liso',JSON.stringify({lv:st.lv,nr:st.nr}))}catch(e){}
     fit();
   }
-  function fresh(){st.sol=false;st.lines=[];st.start=null;st.rub=null;say('Zeichne im Punkteraster: zwei Punkte antippen oder von Punkt zu Punkt ziehen.')}
+  function fresh(){st.sol=false;st.marks=null;st.lines=[];st.start=null;st.rub=null;say('Zeichne im Punkteraster: zwei Punkte antippen oder von Punkt zu Punkt ziehen.')}
   let mt=0;function say(t,bad){const m=$('msg');m.textContent=t;m.classList.toggle('bad',!!bad);m.classList.add('show');clearTimeout(mt);mt=setTimeout(()=>m.classList.remove('show'),bad?4000:2200)}
   $('prev').onclick=()=>{st.nr=Math.max(1,st.nr-1);fresh();render()};
   $('next').onclick=()=>{st.nr=Math.min(9999,st.nr+1);fresh();render()};
@@ -357,8 +438,10 @@ if(typeof document!=='undefined'){
     if(st.start){const a=pt(st.start.a,st.start.b);
       if(st.rub)h+=`<line x1="${f2(a[0])}" y1="${f2(a[1])}" x2="${f2(st.rub[0])}" y2="${f2(st.rub[1])}" stroke="#E0407F" stroke-width=".6" stroke-dasharray="1.5 1.2"/>`;
       h+=`<circle cx="${f2(a[0])}" cy="${f2(a[1])}" r="1.6" fill="#E0407F"/>`}
+    if(st.marks){st.marks.ms.forEach(([p,q])=>{const a=pt(...p),b=pt(...q);h+=`<line x1="${f2(a[0])}" y1="${f2(a[1])}" x2="${f2(b[0])}" y2="${f2(b[1])}" stroke="#E0407F" stroke-width=".6" stroke-dasharray="1.2 1" stroke-linecap="round"/>`});
+      st.marks.ex.forEach(([p,q])=>{const a=pt(...p),b=pt(...q);h+=`<line x1="${f2(a[0])}" y1="${f2(a[1])}" x2="${f2(b[0])}" y2="${f2(b[1])}" stroke="#E53935" stroke-width="1" stroke-linecap="round" opacity=".85"/>`})}
     g.innerHTML=h}
-  function add(d){if(d.a===st.start.a&&d.b===st.start.b)return false;st.lines.push([[st.start.a,st.start.b],[d.a,d.b]]);st.start=null;st.rub=null;say(st.lines.length+' Linie'+(st.lines.length>1?'n':'')+' gezeichnet.');return true}
+  function add(d){if(d.a===st.start.a&&d.b===st.start.b)return false;st.lines.push([[st.start.a,st.start.b],[d.a,d.b]]);st.marks=null;st.start=null;st.rub=null;say(st.lines.length+' Linie'+(st.lines.length>1?'n':'')+' gezeichnet.');return true}
   const pg=$('page'),ptr=new Map();let pinch=null;
   pg.addEventListener('pointerdown',e=>{if(e.target.id!=='draw')return;e.preventDefault();e.target.setPointerCapture(e.pointerId);
     ptr.set(e.pointerId,[e.clientX,e.clientY]);
@@ -385,17 +468,18 @@ if(typeof document!=='undefined'){
   function eraseAt(p){const n=st.lines.length;
     st.lines=st.lines.filter(([a,b])=>{const A=pt(...a),B=pt(...b),dx=B[0]-A[0],dy=B[1]-A[1],t=Math.max(0,Math.min(1,((p[0]-A[0])*dx+(p[1]-A[1])*dy)/(dx*dx+dy*dy)));
       return Math.hypot(A[0]+t*dx-p[0],A[1]+t*dy-p[1])>CUR.L*.28});
-    if(st.lines.length<n){drawLines();say((n-st.lines.length>1?(n-st.lines.length)+' Linien':'Linie')+' gelöscht.')}}
+    if(st.lines.length<n){st.marks=null;drawLines();say((n-st.lines.length>1?(n-st.lines.length)+' Linien':'Linie')+' gelöscht.')}}
   $('era').onclick=()=>{st.erase=!st.erase;st.start=null;st.rub=null;drawLines();$('era').classList.toggle('on',st.erase);$('draw').style.cursor=st.erase?'cell':'crosshair';
     say(st.erase?'Radierer an: Linien antippen oder darüberwischen.':'Radierer aus: weiter zeichnen.')};
-  $('undo').onclick=()=>{if(st.start){st.start=null;st.rub=null}else st.lines.pop();drawLines()};
-  $('clr').onclick=()=>{st.lines=[];st.start=null;st.rub=null;drawLines();say('Zeichenfläche geleert.')};
+  $('undo').onclick=()=>{if(st.start){st.start=null;st.rub=null}else st.lines.pop();st.marks=null;drawLines()};
+  $('clr').onclick=()=>{st.lines=[];st.marks=null;st.start=null;st.rub=null;drawLines();say('Zeichenfläche geleert.')};
   $('chk').onclick=()=>{
     if(!st.lines.length){say('Zeichne zuerst den Körper ins Punkteraster.',true);return}
-    const u=[];st.lines.forEach(([p,q])=>prims(p,q,u));const {miss,extra}=compare(u,CUR.sol);
-    if(!miss&&!extra){say('Richtig!');celebrate();return}
+    const u=[];st.lines.forEach(([p,q])=>prims(p,q,u));const r=compare(u,CUR.sol),{miss,extra}=r;
+    if(!miss&&!extra){st.marks=null;const d=doneSet(st.lv);d.add(st.nr);DONE[st.lv]=[...d];save('liso-done',DONE);render();say('Richtig!');celebrate();return}
+    if(OPT.errors){st.marks=r;drawLines()}
     const t=[];if(miss)t.push(miss+' Linienstück'+(miss>1?'e fehlen':' fehlt'));if(extra)t.push(extra+(extra>1?' sind':' ist')+' zu viel');
-    say('Noch nicht ganz: '+t.join(', ')+'.',true)};
+    say('Noch nicht ganz: '+t.join(', ')+'.'+(OPT.errors?' Gestrichelt = fehlt, rot = zu viel.':''),true)};
   /* Belohnung */
   let raf=0;
   function celebrate(){
