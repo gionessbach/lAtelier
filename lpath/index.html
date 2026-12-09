@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>lPath – Pfeilen folgen, Bild entdecken</title>
+<meta name="description" content="lPath aus dem lAtelier: Pfeilbefehlen im Raster folgen und versteckte Bilder zeichnen. Erstes Programmieren für Kinder, auch als A4-Blatt zum Drucken.">
+<meta name="theme-color" content="#E0407F">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="lAtelier">
+<style>
+:root{--pink:#E0407F;--pink-d:#B8285F;--pink-l:#FCE4EE;--ink:#2B2B30;--bg:#FFF6FA}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;overflow:hidden;touch-action:manipulation}
+button,input{font:inherit}
+button{border:0;border-radius:12px;padding:6px 12px;background:var(--pink-l);color:var(--pink-d);cursor:pointer;min-height:48px;min-width:48px}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.4}
+button.main,button.on{background:var(--pink);color:#fff;font-weight:600}
+button:focus-visible{outline:3px solid var(--pink-d);outline-offset:2px}
+#app{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+header{display:flex;align-items:center;gap:10px;padding:4px 10px;padding-top:calc(4px + env(safe-area-inset-top));background:var(--pink);color:#fff}
+.logo{width:40px;height:40px;flex:none;border-radius:11px;background:#fff;display:grid;place-items:center;font:700 italic 27px Georgia,serif;color:var(--pink);text-decoration:none}
+header h1{margin:0;font-size:20px}
+header h1 b{font-style:italic;font-family:Georgia,serif}
+#info{flex:1;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header button{background:rgba(255,255,255,.2);color:#fff;font-size:21px}
+.play{display:grid;grid-template-rows:minmax(0,1.35fr) minmax(0,1fr);gap:8px;padding:8px;min-height:0}
+#board{width:100%;height:100%;display:block;touch-action:none;background:#fff;border-radius:16px;box-shadow:0 4px 16px rgba(184,40,95,.12);min-height:0}
+.cmds{overflow-y:auto;background:var(--pink-l);border-radius:16px;padding:8px;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;min-height:0}
+.cmd{display:flex;align-items:center;justify-content:center;gap:3px;background:#fff;color:var(--ink);font-size:24px;font-weight:700;width:64px;height:52px;padding:0;border-radius:12px}
+.cmd svg{width:26px;height:26px;flex:none}
+.cmd.done{background:#f6cfdf;color:#b98a9d}
+.cmd.cur{background:var(--pink);color:#fff;box-shadow:0 0 0 3px #fff inset}
+.cmd.first::before{content:'▸';font-size:14px;color:var(--pink)}
+.cmd.cur::before{color:#fff}
+@media (orientation:landscape){.play{grid-template-rows:none;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}}
+@media (min-width:700px){.cmd{width:84px;height:64px;font-size:30px}.cmd svg{width:32px;height:32px}}
+.tools{display:flex;justify-content:center;gap:8px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #f3cadb}
+.tools button{font-size:20px}
+.tools .main{flex:0 1 220px}
+#msg{position:fixed;left:50%;top:calc(66px + env(safe-area-inset-top));width:max-content;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:16px;padding:9px 16px;border-radius:999px;z-index:25;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center;max-width:calc(100vw - 24px)}
+#msg.show{opacity:.93}
+.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+.pulse{animation:pulse 1.3s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+.ovl{position:fixed;inset:0;z-index:40;background:rgba(43,43,48,.35);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:#fff;width:min(680px,100%);max-height:90dvh;border-radius:20px 20px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.sheet h2{margin:0;font-size:20px;display:flex;justify-content:space-between;align-items:center}
+.tabs{display:flex;gap:6px}
+.tabs button{flex:1;padding:6px 2px;line-height:1.2}
+.tabs small{display:block;font-size:12px;font-weight:400}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px;padding:3px}
+.tile{aspect-ratio:1;padding:4px;background:#faf0f4;color:var(--ink);font-size:24px;font-weight:700;position:relative;overflow:hidden}
+.tile svg{width:100%;height:100%;display:block}
+.tile.done{background:var(--pink-l)}
+.tile.cur{outline:3px solid var(--pink);outline-offset:-3px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row button{flex:1}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;background:#fff;color:var(--ink);border:1px solid #f3cadb;text-align:left;font-weight:400}
+.tog::after{content:'';width:44px;height:24px;border-radius:12px;flex:none;background:radial-gradient(circle 9px at 12px 50%,#fff 96%,transparent 100%),#d9c3cd}
+.tog.on{background:#fff;color:var(--ink);font-weight:400}.tog.on::after{background:radial-gradient(circle 9px at 32px 50%,#fff 96%,transparent 100%),var(--pink)}
+input[type=text]{width:100%;font-size:18px;border:2px solid #f3cadb;border-radius:12px;padding:10px;color:var(--ink);-webkit-user-select:text;user-select:text}
+.win{position:fixed;inset:0;background:rgba(255,246,250,.96);display:grid;place-items:center;z-index:50;overflow:hidden}
+.card{text-align:center;position:relative;z-index:2}
+.card h2{margin:8px 0 16px;font-size:36px;color:var(--pink-d);overflow-wrap:anywhere}
+#wPic{width:min(76vw,52dvh);height:min(76vw,52dvh);display:block;margin:auto;animation:pop .7s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{0%{transform:scale(.4)}}
+.star{position:absolute;left:50%;top:42%;font-size:var(--s);color:var(--c);opacity:0;animation:fly 1.8s ease-out var(--d) infinite;pointer-events:none}
+@keyframes fly{0%{transform:translate(-50%,-50%) scale(.2);opacity:0}15%{opacity:1}100%{transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) rotate(var(--r));opacity:0}}
+@media (prefers-reduced-motion:reduce){.star,#wPic,.pulse,.shake{animation:none}}
+#print{display:none}
+@page{size:A4;margin:14mm}
+@media print{
+ html,body{overflow:visible;background:#fff;height:auto}
+ #app,.ovl,.win,#msg{display:none!important}
+ #print{display:block;color:#000}
+ #print h1{font:700 24px Georgia,serif;margin:0 0 2mm;color:#B8285F}
+ #print p{margin:0 0 4mm;font-size:14px}
+ #print .g{width:100%;height:132mm;display:block}
+ #print .c{display:grid;grid-template-columns:repeat(8,1fr);border:1.5px dashed #999;margin:5mm 0;padding:2mm;gap:1mm 0}
+ #print .c span{display:flex;align-items:center;justify-content:center;gap:1mm;font-size:19px;height:10mm}
+ #print .c.many span{height:8mm;font-size:16px}
+ #print .c svg{width:6mm;height:6mm}
+ #print .b{display:flex;gap:6mm;align-items:center;font-size:16px}
+ #print .b i{flex:1;height:18mm;border:1.5px dashed #999}
+ #print .s{width:22mm;height:22mm;transform:rotate(180deg)}
+}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <a href="../" class="logo" aria-label="Zur lAtelier-Startseite">l</a>
+  <h1><b>l</b>Path</h1><span id="info"></span>
+  <button id="lvBtn" aria-label="Alle Bilder">▦</button>
+  <button id="meBtn" aria-label="Menü">☰</button>
+</header>
+<div class="play"><svg id="board" aria-label="Zeichenraster"></svg><div class="cmds" id="cmds"></div></div>
+<div class="tools">
+  <button id="undo" aria-label="Letzten Schritt zurück">↶</button>
+  <button id="clr" aria-label="Neu anfangen">✕</button>
+  <button id="say" aria-label="Befehl vorlesen">🔊</button>
+  <button id="dotB" aria-label="Punkte setzen, zum Beispiel Augen" hidden>👁</button>
+  <button id="chk" class="main" hidden>✔ Prüfen</button>
+  <button id="save" class="main" hidden>Speichern</button>
+</div>
+</div>
+<div id="msg" role="status"></div>
+<div class="ovl" id="lvl" hidden><div class="sheet" role="dialog" aria-label="Alle Bilder">
+  <h2>Bilder <button data-x aria-label="Schließen">✕</button></h2>
+  <div class="tabs" id="tabs"></div><div class="tiles" id="tiles"></div>
+</div></div>
+<div class="ovl" id="menu" hidden><div class="sheet" role="dialog" aria-label="Menü">
+  <h2>Menü <button data-x aria-label="Schließen">✕</button></h2>
+  <button id="mkNew" class="main">✏️ Eigenes Rätsel erstellen</button>
+  <div class="row"><button id="edit">Dieses Rätsel ändern</button><button id="del">Dieses Rätsel löschen</button></div>
+  <div class="row"><button id="prt">🖨 Blatt drucken</button></div>
+  <button class="tog" data-o="sol">Lösung mitdrucken (klein, auf dem Kopf)</button>
+  <button class="tog" data-o="now">Fehler sofort zeigen</button>
+  <button class="tog" data-o="voice">Befehle immer vorlesen</button>
+</div></div>
+<div class="ovl" id="sv" hidden><div class="sheet" role="dialog" aria-label="Speichern">
+  <h2>Was ist es? <button data-x aria-label="Schließen">✕</button></h2>
+  <input type="text" id="nm" maxlength="24" placeholder="Name des Bildes" autocomplete="off" aria-label="Name des Bildes">
+  <button id="svOk" class="main">Speichern</button>
+</div></div>
+<div class="win" id="win" hidden><div id="stars"></div><div class="card"><svg id="wPic"></svg><h2 id="wNm"></h2>
+  <button id="wNext" class="main">Weiter ▶</button> <button id="wAgain">Nochmal</button></div></div>
+<div id="print"></div>
+<script>
+// Bild: [Name, Farbe, Eckpunkte, Augen (von Anfang an sichtbar), Verzierung (erst am Ende)]
+// Verzierung: "o x y r" Kreis, "l x y x y ..." Linie, "r x y b h" Rechteck; optional ":farbe"
+const P=[[
+['ein Geschenk','#F4739F','1,1 5,1 5,5 1,5 1,1','','l 3 1 3 5;l 1 3 5 3'],
+['eine Treppe','#C9A27E','1,1 2,1 2,2 3,2 3,3 4,3 4,4 5,4 5,5 1,5 1,1','',''],
+['ein Hammer','#9AA7B5','1,1 6,1 6,3 4,3 4,7 3,7 3,3 1,3 1,1','',''],
+['ein Schlüssel','#F2C14E','1,1 4,1 4,2 8,2 8,4 7,4 7,3 6,3 6,4 5,4 5,3 4,3 4,4 1,4 1,1','','o 2.5 2.5 .7:#fff'],
+['ein Baustein','#E2574C','1,3 2,3 2,2 3,2 3,3 4,3 4,2 5,2 5,3 6,3 6,2 7,2 7,3 8,3 8,6 1,6 1,3','',''],
+['eine Tasse','#7CB9E8','1,1 6,1 6,2 8,2 8,5 6,5 6,6 1,6 1,1','','r 6 3 1 1:#fff;o 3.5 3.5 1:#F4739F'],
+['ein Zug','#4C9F70','1,1 4,1 4,4 6,4 6,2 7,2 7,4 8,4 8,7 1,7 1,1','','r 2 2 1 1.3:#fff;o 2.4 7 .8:#444;o 4.7 7 .8:#444;o 7 7 .8:#444'],
+['ein Lastwagen','#F0913E','1,2 6,2 6,3 8,3 8,4 9,4 9,6 1,6 1,2','','l 6 3 6 6;r 6.5 3.5 1 1:#fff;o 2.7 6 .8:#444;o 7.4 6 .8:#444'],
+['eine Burg','#B7AFA3','1,1 2,1 2,2 3,2 3,1 4,1 4,2 5,2 5,1 6,1 6,2 7,2 7,1 8,1 8,7 1,7 1,1','','r 3.8 5 1.4 2:#7A5236;r 2 3.3 1 1:#fff;r 6 3.3 1 1:#fff'],
+['ein Herz','#E0407F','2,1 4,1 4,2 5,2 5,1 7,1 7,2 8,2 8,4 7,4 7,5 6,5 6,6 5,6 5,7 4,7 4,6 3,6 3,5 2,5 2,4 1,4 1,2 2,2 2,1','',''],
+['ein Roboter','#9AA7B5','3,1 6,1 6,4 8,4 8,6 7,6 7,5 6,5 6,9 5,9 5,7 4,7 4,9 3,9 3,5 2,5 2,6 1,6 1,4 3,4 3,1','4,2 5,2','l 4 3 5 3;r 4 4.5 1 1:#F4739F'],
+['ein Hund','#C99A6B','1,2 2,2 2,4 6,4 6,1 7,1 7,2 9,2 9,4 8,4 8,8 7,8 7,6 3,6 3,8 2,8 2,5 1,5 1,2','8,3','o 9 2.4 .25:#444']
+],[
+['ein Haus','#F0913E','1,4 4,1 7,4 7,8 1,8 1,4','','l 1 4 7 4;r 4.7 5.5 1.3 2.5:#7A5236;r 2 5.3 1.5 1.3:#BFE3F7'],
+['ein Diamant','#8FD3F4','3,1 7,1 9,3 5,7 1,3 3,1','','l 1 3 9 3;l 5 1 3.5 3 5 7;l 5 1 6.5 3 5 7'],
+['eine Krone','#F2C14E','1,1 3,3 5,1 7,3 9,1 9,6 1,6 1,1','','o 3 4.8 .4:#E0407F;o 5 4.8 .4:#4C9F70;o 7 4.8 .4:#3B82C4'],
+['ein Fisch','#F0913E','1,2 3,4 5,2 7,2 9,4 7,6 5,6 3,4 1,6 1,2','7,3','l 5 3.4 5.4 4 5 4.6'],
+['eine Katze','#B9A7C9','1,1 3,3 6,3 8,1 8,6 6,8 3,8 1,6 1,1','3,5 6,5','o 4.5 6.1 .3:#E0407F;l 0.5 5.8 2.6 6.1;l 0.5 6.8 2.6 6.4;l 8.5 5.8 6.4 6.1;l 8.5 6.8 6.4 6.4'],
+['eine Tanne','#4C9F70','5,1 7,3 6,3 8,5 7,5 9,7 6,7 6,8 4,8 4,7 1,7 3,5 2,5 4,3 3,3 5,1','','o 4.6 3.6 .25:#E0407F;o 5.8 5 .25:#F2C14E;o 3.6 6.2 .25:#F2C14E;o 6.6 6.3 .25:#E0407F'],
+['ein Eis','#F4A6C4','1,4 1,3 3,1 5,1 7,3 7,4 1,4 4,7 7,4','','l 3 4 5 6;l 5 4 3 6;o 3 2.5 .25:#E0407F;o 4.8 2 .25:#4C9F70;o 5.4 3.2 .25:#F2C14E'],
+['ein Pilz','#E2574C','1,5 1,4 4,1 6,1 9,4 9,5 6,5 6,8 4,8 4,5 1,5','','o 3.4 3.5 .5:#fff;o 5.4 2.2 .5:#fff;o 7 3.9 .5:#fff'],
+['ein Segelboot','#7CB9E8','4,5 4,1 8,5 4,5 4,6 9,6 7,8 3,8 1,6 4,6','','l 0.5 8.4 1.5 8 2.5 8.4 3.5 8 4.5 8.4 5.5 8 6.5 8.4 7.5 8 8.5 8.4 9.5 8'],
+['eine Rakete','#E2574C','4,1 6,3 6,6 7,7 7,9 5,7 3,7 1,9 1,7 2,6 2,3 4,1','','o 4 4 .9:#BFE3F7;l 3.4 7.3 4 9 4.6 7.3'],
+['ein Auto','#3B82C4','1,4 3,4 5,2 8,2 10,4 11,4 12,5 12,6 1,6 1,4','','o 3.5 6 1:#444;o 9.5 6 1:#444;l 4 4 9.8 4;l 6.5 2 6.5 4'],
+['ein Wal','#5B9BD5','1,4 3,2 6,2 8,4 9,3 9,1 10,2 11,1 11,3 9,5 7,7 3,7 1,5 1,4','3,4','l 4 1.8 3.4 .6;l 4 1.8 4.6 .6;l 1.6 5.6 3.6 5.6'],
+['ein Schmetterling','#C77DD8','5,3 7,1 9,1 9,3 7,5 9,7 8,8 7,8 5,6 3,8 2,8 1,7 3,5 1,3 1,1 3,1 5,3 5,6','','o 7.7 2.3 .6:#F2C14E;o 2.3 2.3 .6:#F2C14E;l 5 3 4.4 1.6;l 5 3 5.6 1.6']
+],[
+['ein Fuchs','#F0913E','1,1 3,3 7,3 9,1 9,5 5,9 1,5 1,1','3,5 7,5','l 1 5 3 6 5 9;l 9 5 7 6 5 9;o 5 8.6 .4:#444'],
+['ein Hase','#CDBEB2','2,2 3,1 4,2 4,5 5,5 5,2 6,1 7,2 7,6 8,7 8,9 6,11 3,11 1,9 1,7 2,6 2,2','3,8 6,8','o 4.5 9 .3:#E0407F;l 4.5 9.3 4.5 10;l 3 2.4 3 5:#F4A6C4;l 6 2.4 6 5:#F4A6C4'],
+['ein UFO','#8BC6A5','1,7 3,5 5,5 5,4 7,2 9,2 11,4 11,5 13,5 15,7 13,9 3,9 1,7','7,4 9,4','l 5 5 11 5;o 4 7 .5:#F2C14E;o 8 7 .5:#F2C14E;o 12 7 .5:#F2C14E'],
+['ein Flugzeug','#7CB9E8','6,1 7,2 7,4 11,8 7,8 7,10 9,12 3,12 5,10 5,8 1,8 5,4 5,2 6,1','','o 6 2.8 .4:#fff;o 6 4.5 .4:#fff;o 6 6 .4:#fff'],
+['eine Ente','#F2C14E','1,5 2,6 6,6 7,5 7,3 8,2 10,2 11,3 13,3 12,4 11,4 10,5 10,8 8,10 4,10 1,7 1,5','9,3','l 4 7.5 5 8.5 7 8.5 8 7.5'],
+['ein Feuerwehrauto','#E2574C','1,3 9,3 9,2 10,2 10,3 11,3 13,5 14,5 14,8 1,8 1,3','','l 1.5 2.4 8 2.4;l 1.5 1.6 8 1.6;l 2.5 1.6 2.5 2.4;l 4 1.6 4 2.4;l 5.5 1.6 5.5 2.4;l 7 1.6 7 2.4;r 10 4 1.6 1.4:#BFE3F7;o 3.7 8 1.1:#444;o 11.3 8 1.1:#444'],
+['ein Traktor','#4C9F70','2,1 6,1 6,4 9,4 9,2 10,2 10,4 11,5 11,8 1,8 1,5 2,4 2,1','','r 3 2 2 2:#BFE3F7;o 3.5 7.8 2:#444;o 3.5 7.8 .8:#F2C14E;o 9.6 8.4 1.4:#444;o 9.6 8.4 .5:#F2C14E'],
+['ein Elefant','#9AA7B5','2,9 1,9 1,4 3,2 5,2 6,3 10,3 12,5 12,10 10,10 10,8 6,8 6,10 4,10 4,7 3,6 2,6 2,9','3,4','l 5 3 7 4 7 6 5.5 6.5 4.6 5;l 12 5 12.7 7'],
+['ein Dinosaurier','#7DB46C','1,2 2,1 4,1 5,2 5,4 6,5 9,5 13,9 10,9 10,11 8,11 8,9 6,9 6,11 4,11 4,8 3,7 3,3 1,3 1,2','3,2','o 6.5 6.6 .4:#4C9F70;o 8 7 .4:#4C9F70;o 5.4 7.6 .4:#4C9F70;o 9.4 7.2 .4:#4C9F70'],
+['ein Hai','#7C93A8','1,2 3,4 6,4 8,2 8,4 11,4 13,6 11,8 9,8 7,10 7,8 4,8 3,7 1,9 1,7 2,6 1,5 1,2','11,5','l 10 7 10.6 6.6 11.2 7 11.8 6.6 12.3 6.8;l 9 5 9 6.6;l 8.4 5 8.4 6.6'],
+['eine Schnecke','#D9A066','6,6 6,5 7,5 8,6 8,7 7,8 5,8 4,7 4,4 5,3 8,3 10,5 10,8 11,8 12,7 12,4 11,3 12,4 13,4 14,3 13,4 14,5 14,8 12,10 3,10 5,8','13,5',''],
+['ein Schloss','#C9B6E4','1,4 3,2 5,4 5,6 6,6 6,5 7,5 7,6 8,6 8,5 9,5 9,6 10,6 10,4 12,2 14,4 14,11 1,11 1,4','','l 1 4 5 4;l 10 4 14 4;r 6.5 8.3 2 2.7:#7A5236;r 2.5 5.5 1 1.3:#fff;r 11.5 5.5 1 1.3:#fff;l 3 2 3 .7 4 1 3 1.4:#E0407F;l 12 2 12 .7 13 1 12 1.4:#E0407F']
+]];
+const $=s=>document.getElementById(s),NS='http://www.w3.org/2000/svg';
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('lpath-'+k))??d}catch(e){return d}};
+const store=(k,v)=>{try{localStorage.setItem('lpath-'+k,JSON.stringify(v))}catch(e){}};
+const D=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
+const DN=['nach rechts','schräg nach rechts unten','nach unten','schräg nach links unten','nach links','schräg nach links oben','nach oben','schräg nach rechts oben'];
+const NUM=['','eins','zwei','drei','vier','fünf','sechs','sieben','acht','neun','zehn','elf','zwölf'];
+const pts=s=>s?s.split(' ').map(a=>a.split(',').map(Number)):[];
+function dir(a,b){const x=b[0]-a[0],y=b[1]-a[1];if((!x&&!y)||(x&&y&&Math.abs(x)!==Math.abs(y)))return null;
+  return{d:D.findIndex(v=>v[0]===Math.sign(x)&&v[1]===Math.sign(y)),n:Math.max(Math.abs(x),Math.abs(y))}}
+// Eckpunkte -> Einzelschritte; gleiche Richtung hintereinander wird ein Befehl
+function steps(v){const r=[];for(let i=1;i<v.length;i++){const t=dir(v[i-1],v[i]);if(!t)throw Error('Segment '+v[i-1]+' > '+v[i]);for(let k=0;k<t.n;k++)r.push(t.d)}return r}
+const merge=st=>st.reduce((a,d)=>{const l=a[a.length-1];l&&l.d===d?l.n++:a.push({d,n:1});return a},[]);
+function walk(s,st){let[x,y]=s;return[[x,y],...st.map(d=>[x+=D[d][0],y+=D[d][1]])]}
+function make(id,name,color,start,st,dots,deco){const w=walk(start,st);
+  return{id,name,color,start,st,dots,deco,cm:merge(st),w:Math.max(...w.map(p=>p[0]))+1,h:Math.max(...w.map(p=>p[1]))+1}}
+const SETS=P.map((l,s)=>l.map((p,i)=>{const v=pts(p[2]);return make((s+1)+'-'+(i+1),p[0],p[1],v[0],steps(v),pts(p[3]),p[4])}));
+let own=load('own',[]),done=load('done',{}),opt=Object.assign({now:true,voice:false,sol:false},load('opt',{}));
+const ownSet=()=>own.map(o=>make(o.id,o.name,'#F4A6C4',o.start,o.st,o.dots,''));
+const set=s=>s<3?SETS[s]:ownSet();
+// ---- Zustand
+let S=0,I=0,pz,st=[],bad=-1,miss=0,mark=-1,ed=null,dotMode=false,tab=0;
+const cut=()=>{if(bad>=0){st=st.slice(0,bad);bad=-1}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const arrow=d=>`<svg viewBox="-12 -12 24 24" aria-hidden="true"><g transform="rotate(${d*45})" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M-9 0H9M3 -6 9 0 3 6"/></g></svg>`;
+const line=w=>w.map(p=>p.join(',')).join(' ');
+function gridS(w,h,c='#eec3d4'){let g='';for(let x=0;x<=w;x++)g+=`M${x} 0V${h}`;for(let y=0;y<=h;y++)g+=`M0 ${y}H${w}`;return`<path d="${g}" stroke="${c}" stroke-width=".04" fill="none" stroke-linecap="square"/>`}
+const dotS=(a,c='#2B2B30')=>a.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r=".2" fill="${c}"/>`).join('');
+function decoS(s){return(s||'').split(';').filter(Boolean).map(e=>{const[a,c]=e.split(':'),[t,...n]=a.trim().split(' ');
+  const k=`stroke="${t==='l'&&c?c:'#2B2B30'}" stroke-width=".13" stroke-linejoin="round" stroke-linecap="round" fill="${t==='l'?'none':c||'none'}"`;
+  return t==='o'?`<circle cx="${n[0]}" cy="${n[1]}" r="${n[2]}" ${k}/>`:t==='r'?`<rect x="${n[0]}" y="${n[1]}" width="${n[2]}" height="${n[3]}" ${k}/>`:`<polyline points="${n.join(' ')}" ${k}/>`}).join('')}
+const picS=p=>{const w=walk(p.start,p.st),a=w[0],z=w[w.length-1];return`<polyline points="${line(w)}" fill="${p.color}" stroke="#2B2B30" stroke-width=".2" stroke-linejoin="round" stroke-linecap="round"/>`+decoS(p.deco)+dotS(p.dots)};
+const vb=p=>`0 0 ${p.w} ${p.h}`;
+function msg(t){const m=$('msg');m.textContent=t;m.classList.add('show');clearTimeout(msg.t);msg.t=setTimeout(()=>m.classList.remove('show'),2200)}
+function speak(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';u.rate=.9;speechSynthesis.speak(u)}catch(e){}}
+const cmdText=c=>(c.n===1?'ein Kästchen ':(NUM[c.n]||c.n)+' Kästchen ')+DN[c.d];
+function curCmd(){let n=st.length;for(let i=0;i<pz.cm.length;i++){if(n<pz.cm[i].n)return i;n-=pz.cm[i].n}return pz.cm.length}
+// ---- Anzeige
+function draw(){
+  const b=$('board'),W=pz.w,H=pz.h,w=pz.start?walk(pz.start,st):[],pen=w[w.length-1];
+  b.setAttribute('viewBox',`-.5 -.5 ${W+1} ${H+1}`);
+  let g=gridS(W,H)+dotS(pz.dots,'#B8285F');
+  if(w.length){
+    const ok=bad>=0?w.slice(0,bad+1):w;
+    g+=`<polyline points="${line(ok)}" fill="none" stroke="#E0407F" stroke-width=".2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if(bad>=0)g+=`<polyline points="${line(w.slice(bad))}" fill="none" stroke="#C0392B" stroke-width=".16" stroke-dasharray=".25 .2" stroke-linecap="round"/>`;
+    if(!ed&&opt.now&&miss>=2&&st.length<pz.st.length){const d=pz.st[st.length];g+=`<line class="pulse" x1="${pen[0]}" y1="${pen[1]}" x2="${pen[0]+D[d][0]}" y2="${pen[1]+D[d][1]}" stroke="#E0407F" stroke-width=".16" stroke-dasharray=".2 .18" stroke-linecap="round"/>`}
+    g+=`<circle cx="${w[0][0]}" cy="${w[0][1]}" r=".16" fill="#B8285F"/><circle class="pulse" cx="${pen[0]}" cy="${pen[1]}" r=".42" fill="#E0407F" opacity=".35"/><circle cx="${pen[0]}" cy="${pen[1]}" r=".24" fill="#E0407F" stroke="#fff" stroke-width=".07"/>`;
+  }
+  b.innerHTML=g;
+  const list=ed?merge(st):pz.cm,cur=ed?-1:opt.now?curCmd():mark,c=$('cmds');
+  c.innerHTML=list.map((k,i)=>`<button class="cmd${i===0?' first':''}${!ed&&i<cur?' done':''}${i===cur?' cur':''}" data-i="${i}" aria-label="${cmdText(k)}">${k.n}${arrow(k.d)}</button>`).join('')||(ed?'<p style="margin:6px;font-size:17px">Tippe ins Raster, wo dein Bild beginnt. Dann male los – die Befehle erscheinen hier.</p>':'');
+  const e=c.children[ed?list.length-1:cur];
+  if(e&&e.classList.contains('cmd')){const t=e.offsetTop-c.offsetTop;if(t<c.scrollTop+4||t+e.offsetHeight>c.scrollTop+c.clientHeight)c.scrollTop=t-c.clientHeight/2+e.offsetHeight/2}
+  $('chk').hidden=!!ed||opt.now;$('save').hidden=!ed;$('dotB').hidden=!ed;$('say').hidden=!!ed;
+  $('dotB').classList.toggle('on',dotMode);$('undo').disabled=!st.length&&!(ed&&pz.start);
+  $('chk').classList.toggle('pulse',!ed&&!opt.now&&bad<0&&st.length===pz.st.length);
+  $('info').textContent=ed?'Eigenes Rätsel':S<3?`Stufe ${S+1} · Bild ${I+1}${done[pz.id]?' ✓':''}`:`Eigene · Bild ${I+1}`;
+}
+function sayCur(){const i=opt.now?curCmd():Math.max(mark,0);if(pz.cm[i])speak(cmdText(pz.cm[i]))}
+function open(s,i){const l=set(s);if(!l[i]){s=0;i=0}S=s;I=i;pz=set(S)[I];ed=null;st=[];bad=-1;miss=0;mark=-1;dotMode=false;store('last',[S,I]);$('cmds').scrollTop=0;draw();if(opt.voice)sayCur()}
+function shake(){const b=$('board');b.classList.remove('shake');void b.getBoundingClientRect();b.classList.add('shake')}
+// ---- Zeichnen: ein oder mehrere Einzelschritte
+function add(ds){
+  if(!ds.length)return true;
+  const z=walk(pz.start,[...st,...ds]).pop();
+  if(z[0]<0||z[1]<0||z[0]>pz.w||z[1]>pz.h)return false;
+  if(ed){st.push(...ds);draw();return true}
+  cut();
+  if(opt.now){
+    const at=curCmd();
+    if(ds.some((d,k)=>pz.st[st.length+k]!==d)){miss++;shake();msg(pz.cm[at]?'Schau nochmal: '+cmdText(pz.cm[at]):'');draw();return false}
+    st.push(...ds);miss=0;draw();
+    if(st.length===pz.st.length)setTimeout(win,350);else if(opt.voice&&curCmd()!==at)sayCur();
+    return true}
+  st.push(...ds);draw();return true}
+function check(){
+  if(!st.length)return msg('Male zuerst los.');
+  bad=st.findIndex((d,k)=>d!==pz.st[k]);
+  if(bad>=0){shake();msg('Ab hier stimmt es nicht.')}
+  else if(st.length<pz.st.length)msg('Bis hier richtig. Mach weiter!');
+  else return win();
+  draw()}
+const board=$('board');let drag=null;
+function loc(e){const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM().inverse());return[p.x,p.y]}
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const penAt=()=>walk(pz.start,st).pop();
+board.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary)return;
+  if(!ed&&st.length===pz.st.length&&bad<0&&opt.now)return;
+  const q=loc(e);
+  try{board.setPointerCapture(e.pointerId)}catch(x){}
+  drag={from:q,last:q,pen:pz.start&&!dotMode&&dist(q,penAt())<.75,moved:false}});
+board.addEventListener('pointermove',e=>{
+  if(!drag||!e.isPrimary)return;
+  const q=loc(e);if(dist(q,drag.from)>.4)drag.moved=true;
+  if(drag.pen){
+    const n=Math.max(1,Math.ceil(dist(q,drag.last)/.1));
+    for(let k=1;k<=n;k++){
+      const m=[drag.last[0]+(q[0]-drag.last[0])*k/n,drag.last[1]+(q[1]-drag.last[1])*k/n],p=penAt();
+      const d=D.findIndex(v=>dist(m,[p[0]+v[0],p[1]+v[1]])<.36);
+      if(d>=0){drag.did=true;if(!add([d])){drag=null;return}
+        if(!ed&&opt.now&&st.length===pz.st.length){drag=null;return}}
+    }}
+  if(drag)drag.last=q});
+board.addEventListener('pointercancel',()=>drag=null);
+board.addEventListener('pointerup',e=>{
+  if(!drag||!e.isPrimary)return;const g=drag;drag=null;
+  if(g.did||g.moved)return;
+  const q=loc(e),t=[Math.round(q[0]),Math.round(q[1])];
+  if(t[0]<0||t[1]<0||t[0]>pz.w||t[1]>pz.h)return;
+  if(ed&&dotMode){const i=pz.dots.findIndex(p=>dist(p,t)<.1);i<0?pz.dots.push(t):pz.dots.splice(i,1);return draw()}
+  if(ed&&!pz.start){pz.start=t;return draw()}
+  const r=dir(penAt(),t);
+  if(!r){if(dist(penAt(),t)>.1)msg('Dorthin geht kein gerader Pfeil.');return}
+  if(!ed&&!opt.now&&bad>=0){cut();return draw()}
+  add(Array(r.n).fill(r.d))});
+// ---- Gewonnen
+function showPic(el,p){el.setAttribute('viewBox',vb(p));el.innerHTML=picS(p)}
+function win(){
+  if(!$('win').hidden)return;
+  done[pz.id]=1;store('done',done);draw();
+  showPic($('wPic'),pz);const t=(S<3?'Das ist '+pz.name:pz.name)+'!';$('wNm').textContent=t;
+  const c=['#E0407F','#F2C14E','#B8285F','#F4A6C4'];let h='';
+  for(let i=0;i<28;i++){const a=Math.random()*7,r=160+Math.random()*320;h+=`<span class="star" style="--x:${Math.cos(a)*r|0}px;--y:${Math.sin(a)*r|0}px;--s:${16+Math.random()*26|0}px;--c:${c[i%4]};--d:${(Math.random()*1.6).toFixed(2)}s;--r:${Math.random()*360|0}deg">★</span>`}
+  $('stars').innerHTML=h;$('win').hidden=false;if(opt.voice)speak(t)}
+$('wNext').onclick=()=>{$('win').hidden=true;const l=set(S);
+  if(I+1<l.length)open(S,I+1);else if(S<2)open(S+1,0);else{open(S,I);tiles(S)}};
+$('wAgain').onclick=()=>{$('win').hidden=true;open(S,I)};
+// ---- Übersicht
+function tiles(t){tab=t;
+  $('tabs').innerHTML=['1','2','3','✏️'].map((n,i)=>{const l=set(i);return`<button data-t="${i}" class="${i===t?'on':''}">${i<3?'Stufe '+n:n+' Eigene'}<small>${i<3?l.filter(p=>done[p.id]).length+' / '+l.length:l.length}</small></button>`}).join('');
+  $('tiles').innerHTML=set(t).map((p,i)=>`<button class="tile${done[p.id]?' done':''}${!ed&&t===S&&i===I?' cur':''}" data-i="${i}" aria-label="Bild ${i+1}${done[p.id]?', geschafft':''}">${done[p.id]?`<svg viewBox="${vb(p)}">${picS(p)}</svg>`:i+1}</button>`).join('')+(t===3?'<button class="tile" data-new aria-label="Neues Rätsel">＋</button>':'');
+  $('lvl').hidden=false}
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b)tiles(+b.dataset.t)};
+$('tiles').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('lvl').hidden=true;b.dataset.new!==undefined?editor():open(tab,+b.dataset.i)};
+$('lvBtn').onclick=()=>tiles(ed?3:S);
+// ---- Editor
+function editor(o){ed=o?{id:o.id}:{id:'e'+Date.now()};pz={start:o?o.start.slice():null,dots:o?o.dots.map(d=>d.slice()):[],st:[],cm:[],w:12,h:12,name:o?o.name:''};st=o?o.st.slice():[];bad=-1;dotMode=false;draw()}
+$('mkNew').onclick=()=>{$('menu').hidden=true;editor()};
+$('edit').onclick=()=>{$('menu').hidden=true;editor(own[I])};
+let delOk=0;
+$('del').onclick=()=>{if(!delOk){delOk=1;$('del').textContent='Wirklich löschen?';return}
+  const id=own[I].id;own.splice(I,1);store('own',own);delete done[id];store('done',done);$('menu').hidden=true;own.length?open(3,Math.min(I,own.length-1)):open(0,0)};
+$('dotB').onclick=()=>{dotMode=!dotMode;if(dotMode)msg('Tippe, wo Augen oder Punkte hin sollen.');draw()};
+$('save').onclick=()=>{if(st.length<2)return msg('Male zuerst ein Bild.');$('nm').value=pz.name||'';$('sv').hidden=false};
+$('svOk').onclick=()=>{
+  const all=[...walk(pz.start,st),...pz.dots],mx=Math.min(...all.map(p=>p[0]))-1,my=Math.min(...all.map(p=>p[1]))-1,sh=p=>[p[0]-mx,p[1]-my];
+  const o={id:ed.id,name:$('nm').value.trim()||'Mein Bild',start:sh(pz.start),st:st.slice(),dots:pz.dots.map(sh)};
+  let i=own.findIndex(x=>x.id===o.id);if(i<0)i=own.push(o)-1;else own[i]=o;
+  delete done[o.id];store('done',done);store('own',own);$('sv').hidden=true;$('nm').blur();open(3,i);msg('Gespeichert! Jetzt kann jemand raten.')};
+// ---- Knöpfe
+$('undo').onclick=()=>{if(bad>=0)cut();else if(st.length)st.pop();else if(ed)pz.start=null;draw()};
+$('clr').onclick=()=>{st=[];bad=-1;miss=0;mark=-1;if(ed){pz.start=null;pz.dots=[]}draw()};
+$('say').onclick=sayCur;$('chk').onclick=check;
+$('cmds').onclick=e=>{const b=e.target.closest('.cmd');if(!b||ed)return;const i=+b.dataset.i;if(!opt.now){mark=i;draw()}speak(cmdText(pz.cm[i]))};
+function syncOpt(){document.querySelectorAll('[data-o]').forEach(b=>{b.classList.toggle('on',!!opt[b.dataset.o]);b.setAttribute('aria-pressed',!!opt[b.dataset.o])})}
+document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{const k=b.dataset.o;opt[k]=!opt[k];store('opt',opt);syncOpt();if(k==='now'&&!ed){st=[];bad=-1;miss=0;mark=-1}draw()});
+$('meBtn').onclick=()=>{delOk=0;$('del').textContent='Dieses Rätsel löschen';$('edit').hidden=$('del').hidden=!(S===3&&!ed);$('prt').disabled=!!ed;syncOpt();$('menu').hidden=false};
+document.querySelectorAll('.ovl').forEach(o=>o.addEventListener('click',e=>{if(e.target===o||e.target.closest('[data-x]'))o.hidden=true}));
+function sheet(){
+  $('print').innerHTML=`<h1><i>l</i>Path</h1><p>Beginne beim Punkt mit dem Kreis und folge den Pfeilen. Welches Bild versteckt sich hier?</p>
+  <svg class="g" viewBox="-.3 -.3 ${pz.w+.6} ${pz.h+.6}">${gridS(pz.w,pz.h,'#888')}${dotS(pz.dots)}<circle cx="${pz.start[0]}" cy="${pz.start[1]}" r=".3" fill="none" stroke="#E0407F" stroke-width=".08"/><circle cx="${pz.start[0]}" cy="${pz.start[1]}" r=".14" fill="#E0407F"/></svg>
+  <div class="c${pz.cm.length>24?' many':''}">${pz.cm.map(c=>`<span>${c.n}${arrow(c.d)}</span>`).join('')}</div>
+  <div class="b">Was ist es?<i></i>${opt.sol?`<svg class="s" viewBox="${vb(pz)}">${picS(pz)}</svg>`:''}</div>`}
+$('prt').onclick=()=>{$('menu').hidden=true;sheet();window.print()};
+window.addEventListener('beforeprint',()=>{if(!ed)sheet()});
+open(...load('last',[0,0]));
+if('serviceWorker'in navigator&&location.protocol==='https:')try{navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{})}catch(e){}
+</script>
+</body>
+</html>
