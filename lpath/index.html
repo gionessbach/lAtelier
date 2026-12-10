@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>lPath – Pfeilen folgen, Bild entdecken</title>
 <meta name="description" content="lPath aus dem lAtelier: Pfeilbefehlen im Raster folgen und versteckte Bilder zeichnen. Erstes Programmieren für Kinder, auch als A4-Blatt zum Drucken.">
 <meta name="theme-color" content="#E0407F">
@@ -23,7 +23,7 @@ button:active{transform:translateY(1px)}
 button:disabled{opacity:.4}
 button.main,button.on{background:var(--pink);color:#fff;font-weight:600}
 button:focus-visible{outline:3px solid var(--pink-d);outline-offset:2px}
-#app{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#app{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 header{display:flex;align-items:center;gap:10px;padding:4px 10px;padding-top:calc(4px + env(safe-area-inset-top));background:var(--pink);color:#fff}
 .logo{width:40px;height:40px;flex:none;border-radius:11px;background:#fff;display:grid;place-items:center;font:700 italic 27px Georgia,serif;color:var(--pink);text-decoration:none}
 header h1{margin:0;font-size:20px}
@@ -51,7 +51,7 @@ header button{background:rgba(255,255,255,.2);color:#fff;font-size:21px}
 .pulse{animation:pulse 1.3s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.25}}
 .ovl{position:fixed;inset:0;z-index:40;background:rgba(43,43,48,.35);display:flex;align-items:flex-end;justify-content:center}
-.sheet{background:#fff;width:min(680px,100%);max-height:90dvh;border-radius:20px 20px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.sheet{background:#fff;width:min(680px,100%);max-height:90%;border-radius:20px 20px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;overflow-y:auto}
 .sheet h2{margin:0;font-size:20px;display:flex;justify-content:space-between;align-items:center}
 .tabs{display:flex;gap:6px}
 .tabs button{flex:1;padding:6px 2px;line-height:1.2}
@@ -252,7 +252,9 @@ function add(ds){
     st.push(...ds);miss=0;draw();
     if(st.length===pz.st.length)setTimeout(win,350);else if(opt.voice&&curCmd()!==at)sayCur();
     return true}
-  st.push(...ds);draw();return true}
+  st.push(...ds);draw();
+  if(st.length===pz.st.length&&st.every((d,k)=>d===pz.st[k]))setTimeout(win,350);
+  return true}
 function check(){
   if(!st.length)return msg('Male zuerst los.');
   bad=st.findIndex((d,k)=>d!==pz.st[k]);

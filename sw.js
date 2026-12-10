@@ -1,5 +1,5 @@
 // lAtelier Service Worker: lädt online immer die neueste Version, offline aus dem Speicher.
-const CACHE = 'latelier-v7';
+const CACHE = 'latelier-v8';
 const FILES = ['./', './index.html', './liso/', './liso/index.html', './lpath/', './lpath/index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon.png'];
 
